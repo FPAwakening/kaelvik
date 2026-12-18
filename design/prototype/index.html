@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaelvik · 界面原型</title>
+<style>
+/* Three independent settings drive every colour:
+   data-mode   -> neutrals (dark / light)
+   --accent    -> theme colour, set from script
+   .hero --hc  -> hero card colour, set from script, independent of the theme */
+:root {
+  --radius-s: 8px; --radius-m: 12px; --radius-l: 20px;
+  --font: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --ok: #3ecf8e; --warn: #f5b84a; --danger: #f2555a;
+  --accent: #7aa2f7; --accent-ink: #0b0c0f;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+[data-mode="dark"] {
+  --bg: color-mix(in srgb, var(--accent) 3%, #0b0c0f);
+  --surface: color-mix(in srgb, var(--accent) 4%, #121419);
+  --surface-2: color-mix(in srgb, var(--accent) 5%, #191c22);
+  --line: color-mix(in srgb, var(--accent) 7%, #242830);
+  --text: #e8eaed; --muted: #8b919c; --faint: #5d636e; --accent-fg: var(--accent);
+  --shadow: rgba(0,0,0,.6); --del: #f59ca0; --add: #8fe3bd;
+}
+[data-mode="light"] {
+  --bg: color-mix(in srgb, var(--accent) 3%, #f4f5f7);
+  --surface: #ffffff;
+  --surface-2: color-mix(in srgb, var(--accent) 4%, #f0f1f4);
+  --line: #e1e4e9;
+  --text: #16181d; --muted: #5f6673; --faint: #979eaa;
+  --accent-fg: color-mix(in srgb, var(--accent) 70%, #000);
+  --shadow: rgba(20,30,60,.18); --del: #b3262b; --add: #14774d;
+  --ok: #1f9d68; --warn: #b7791f;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { font: 13px/1.5 var(--font); color: var(--text); background: var(--bg); overflow: hidden;
+  transition: background .3s, color .3s; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; white-space: nowrap; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { flex: none; }
+.ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Shell ---------- */
+.app { --side: 232px; display: grid; grid-template: 44px minmax(0, 1fr) / var(--side) minmax(0, 1fr); height: 100%; }
+.bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+  border-bottom: 1px solid var(--line); background: var(--surface); }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; white-space: nowrap; }
+.brand small { color: var(--muted); font-weight: 500; letter-spacing: .08em; font-size: 11px; }
+.mark { width: 20px; height: 20px; color: var(--accent); }
+.omni { flex: 0 1 380px; min-width: 0; margin: 0 auto; height: 28px; border-radius: var(--radius-s); background: var(--surface-2);
+  border: 1px solid var(--line); color: var(--faint); display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.omni kbd { margin-left: auto; font: 11px var(--mono); white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 99px;
+  border: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; flex: none; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
+.icon-btn { width: 28px; height: 28px; border-radius: var(--radius-s); display: grid; place-items: center; color: var(--muted); flex: none; }
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+
+.side { border-right: 1px solid var(--line); background: var(--surface); padding: 10px 8px; overflow: hidden auto; }
+.nav button { width: 100%; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px;
+  border-radius: var(--radius-s); color: var(--muted); text-align: left; }
+.nav button:hover { background: var(--surface-2); color: var(--text); }
+.nav button[aria-current="true"] { background: var(--accent-soft); color: var(--text); }
+.nav button[aria-current="true"] .ic { color: var(--accent-fg); }
+.nav .count { margin-left: auto; font-size: 11px; color: var(--accent-fg); }
+.side h6 { font-size: 11px; font-weight: 600; color: var(--faint); letter-spacing: .08em; padding: 16px 10px 6px; white-space: nowrap; }
+.item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: var(--radius-s); color: var(--muted); }
+.item:hover { background: var(--surface-2); color: var(--text); }
+.lvl { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--faint); white-space: nowrap; flex: none; }
+.sq { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); flex: none; }
+
+main { min-width: 0; min-height: 0; container-type: inline-size; position: relative; }
+.view { display: none; height: 100%; overflow: auto; padding: 22px clamp(14px, 3cqw, 28px) 40px; }
+.view.on { display: block; animation: rise .25s ease both; }
+.wrap { max-width: 1120px; margin: 0 auto; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
+.sub { color: var(--muted); }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sect { display: flex; align-items: center; gap: 8px; margin: 26px 0 12px; font-weight: 600; font-size: 14px; }
+.sect::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.sect a { margin-left: auto; color: var(--faint); font-weight: 400; font-size: 12px; }
+
+/* ---------- Hero card: colour and artwork are its own settings ---------- */
+.hero { --hc: var(--accent); position: relative; margin-top: 18px; min-height: 232px; border-radius: var(--radius-l); overflow: hidden;
+  color: #fff; padding: 22px 26px 74px; background: linear-gradient(120deg, var(--hc), color-mix(in srgb, var(--hc) 34%, #000));
+  box-shadow: 0 18px 50px -20px color-mix(in srgb, var(--hc) 70%, transparent), inset 0 0 0 1px rgba(255,255,255,.08);
+  transition: transform .2s ease-out, box-shadow .3s; }
+.hero[data-plain] { background: linear-gradient(120deg, #1a1e27, #0f1218); box-shadow: 0 18px 50px -24px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 0 0 1px rgba(255,255,255,.07); }
+.hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(520px 260px at var(--mx, 78%) var(--my, 30%), rgba(255,255,255,.15), transparent 60%); }
+.hero-art { position: absolute; right: 0; bottom: 0; height: 112%; max-width: 62%; pointer-events: none; }
+.hero-art g { opacity: 0; transition: opacity .35s; }
+.hero[data-art="geo"] .art-geo { opacity: 1; }
+/* Greyscale artwork takes on the card colour through the luminosity blend. */
+.hero-img { position: absolute; right: 2%; bottom: 0; height: 122%; max-width: 46%; object-fit: contain; object-position: right bottom; pointer-events: none;
+  opacity: 0; transform: translateY(14px); transition: opacity .35s, transform .5s cubic-bezier(.2,.8,.2,1);
+  -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.hero-img.tint { mix-blend-mode: luminosity; }
+.hero[data-art="sentinel"] .img-sentinel, .hero[data-art="strategist"] .img-strategist, .hero[data-art="fox"] .img-fox { opacity: 1; transform: none; }
+.hero > :not(.hero-art, .hero-img) { position: relative; z-index: 1; }
+.seg { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(0,0,0,.28); backdrop-filter: blur(8px); }
+.seg button { height: 24px; padding: 0 13px; border-radius: 99px; font-size: 12px; color: rgba(255,255,255,.72); }
+.seg button[aria-pressed="true"] { background: rgba(255,255,255,.95); color: #111; font-weight: 600; }
+.hero h2 { font-size: clamp(24px, 4.2cqw, 38px); font-weight: 700; letter-spacing: -.02em; margin-top: 24px; line-height: 1.12; max-width: 60%; text-wrap: balance; }
+.hero p { margin-top: 10px; opacity: .8; max-width: 56%; }
+.hero .foot { position: absolute; left: 26px; right: 22px; bottom: 20px; display: flex; align-items: center; gap: 8px; }
+.chip { height: 26px; padding: 0 10px; border-radius: 99px; background: rgba(0,0,0,.3); display: inline-flex;
+  align-items: center; font-size: 12px; backdrop-filter: blur(8px); white-space: nowrap; }
+.cta { margin-left: auto; height: 44px; padding: 0 6px 0 20px; border-radius: 99px; background: rgba(10,10,12,.82); color: #fff;
+  display: inline-flex; align-items: center; gap: 12px; font-weight: 600; backdrop-filter: blur(10px); flex: none; }
+.cta i { width: 32px; height: 32px; border-radius: 50%; background: var(--hc); color: #fff; display: grid; place-items: center; font-style: normal; transition: transform .2s; }
+.hero[data-plain] .cta i { background: var(--accent); color: var(--accent-ink); }
+.cta:hover i { transform: translateX(3px); }
+.edit { position: absolute !important; right: 18px; top: 16px; width: 30px; height: 30px; border-radius: 9px; background: rgba(0,0,0,.28);
+  display: grid; place-items: center; color: #fff; backdrop-filter: blur(8px); }
+@container (max-width: 620px) {
+  .hero h2, .hero p { max-width: 100%; } .hero-art, .hero-img { display: none; } .hero .chip:nth-child(n+2) { display: none; }
+}
+
+.hero-editor { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); display: grid; gap: 10px; animation: rise .18s ease both; }
+.hero-editor[hidden] { display: none; }
+.field { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; }
+.field label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.field input { height: 30px; padding: 0 10px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; min-width: 0; max-width: 420px; }
+.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.field .row { flex-wrap: wrap; }
+.quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 18px; }
+.quick button { height: 74px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line);
+  display: grid; place-items: center; align-content: center; gap: 7px; color: var(--muted); font-size: 12px; transition: .15s; }
+.quick button:hover { border-color: var(--accent); color: var(--text); transform: translateY(-1px); }
+.quick .ic { width: 18px; height: 18px; color: var(--accent-fg); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); padding: 14px 16px; min-height: 128px; min-width: 0; }
+.card h5 { font-size: 12px; font-weight: 500; color: var(--muted); display: flex; align-items: center; white-space: nowrap; }
+.card h5 span { margin-left: auto; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-fg); }
+.big { font-size: 28px; font-weight: 650; letter-spacing: -.02em; margin-top: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.big small { font-size: 12px; color: var(--faint); font-weight: 400; margin-left: 4px; }
+.meta { color: var(--faint); font-size: 11px; margin-top: 6px; }
+.spark { width: 100%; height: 34px; margin-top: 8px; color: var(--accent-fg); }
+.ring { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.legend { display: grid; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.legend b { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.list { display: grid; gap: 8px; margin-top: 10px; }
+.list div { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 5px; white-space: nowrap; flex: none; }
+.tag.ask { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.tag.deny { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.tag.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+
+/* ---------- Session: transcript scrolls, composer stays, work panel docks or slides ---------- */
+#session.on { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 40cqw, 520px); padding: 0; overflow: hidden; }
+.chat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.chat-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.chat-head h1 { font-size: 15px; }
+.chat-head .grow { margin-left: auto; }
+.btn { height: 30px; padding: 0 14px; border-radius: var(--radius-s); border: 1px solid var(--line); font-size: 12px; flex: none; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn:hover { filter: brightness(1.08); }
+#panel-toggle { display: none; align-items: center; gap: 6px; }
+.scroll { overflow: auto; padding: 18px 20px; }
+.thread { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
+.thread > * { min-width: 0; }
+.msg.user { justify-self: end; max-width: 85%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; padding: 9px 13px; }
+.msg code { font: 12px var(--mono); }
+.tool { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-m); padding: 8px 12px;
+  display: flex; align-items: center; gap: 10px; font: 12px var(--mono); color: var(--muted); }
+.tool b { color: var(--text); font-weight: 500; flex: none; }
+.tool .tag { margin-left: auto; font-family: var(--font); }
+.gate { border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 7%, transparent); border-radius: var(--radius-m); padding: 14px; }
+.gate h4 { font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.gate code { display: block; margin: 10px 0; padding: 9px 11px; border-radius: var(--radius-s); background: var(--bg); font: 12px var(--mono);
+  border: 1px solid var(--line); overflow-x: auto; white-space: pre; }
+.gate dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.gate dt { white-space: nowrap; } .gate dd { color: var(--text); overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.actions .end { margin-left: auto; }
+.composer-wrap { padding: 10px 20px 16px; }
+.composer { max-width: 760px; margin: 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-m);
+  padding: 10px 12px; color: var(--faint); display: flex; align-items: center; gap: 10px; }
+.composer .pill { margin-left: auto; }
+.panel { display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--surface); border-left: 1px solid var(--line); min-width: 0; min-height: 0; }
+.tabs { display: flex; align-items: center; gap: 2px; padding: 8px; border-bottom: 1px solid var(--line); }
+.tabs button { height: 26px; padding: 0 11px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+.tabs button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
+.tabs .close { display: none; margin-left: auto; }
+.diff { font: 12px/1.7 var(--mono); padding: 8px 0; overflow: auto; }
+.diff div { padding: 0 12px; white-space: pre; width: max-content; min-width: 100%; }
+.diff .del { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--del); }
+.diff .add { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--add); }
+.diff .ctx { color: var(--faint); }
+@container (max-width: 780px) {
+  #session.on { grid-template-columns: minmax(0, 1fr); }
+  #panel-toggle { display: inline-flex; }
+  .panel { position: absolute; inset: 0 0 0 auto; width: min(100%, 440px); transform: translateX(100%); transition: transform .22s ease;
+    box-shadow: -24px 0 50px -20px var(--shadow); z-index: 3; }
+  .panel.open { transform: none; }
+  .tabs .close { display: grid; }
+}
+@container (max-width: 460px) { .chat-head .pill { display: none; } }
+
+/* ---------- Appearance popover ---------- */
+.pop { position: fixed; right: 14px; top: 52px; width: min(340px, calc(100vw - 28px)); max-height: calc(100vh - 66px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); padding: 16px;
+  box-shadow: 0 24px 60px -20px var(--shadow); display: none; z-index: 9; }
+.pop.on { display: block; animation: rise .16s ease both; }
+.pop h5 { font-size: 12px; color: var(--muted); font-weight: 600; margin: 14px 0 8px; display: flex; }
+.pop h5:first-child { margin-top: 0; }
+.pop h5 small { margin-left: auto; color: var(--faint); font-weight: 400; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.opt i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.opt[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+
+@media (max-width: 860px) {
+  .app { --side: 52px; }
+  .side h6, .side .item, .nav button span, .brand small { display: none; }
+  .nav button { justify-content: center; padding: 0; }
+  .bar .pill { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M9 2h14a7 7 0 0 1 7 7v14a7 7 0 0 1-7 7H9a7 7 0 0 1-7-7V9a7 7 0 0 1 7-7Zm7 6.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1-4.6A8 8 0 1 1 21 12Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.7 0 2-1.3 1.2-2.2-.9-1-.2-2.8 1.3-2.8H17a4 4 0 0 0 4-4c0-5-4-9-9-9Z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10" r="1"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 24 24"><path d="M8 4v8M4 8h8M12 18h8M5 20L19 4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l9 16H3L12 3Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand"><svg class="mark"><use href="#mark"/></svg>Kaelvik <small>KAELVIK</small></div>
+    <div class="omni"><span class="clip">搜索会话、文件、命令</span><kbd>Ctrl K</kbd></div>
+    <span class="pill"><span class="dot"></span>策略 v42 · 已验签</span>
+    <button type="button" class="icon-btn" id="pop-btn" aria-label="外观设置" title="外观"><svg class="ic" style="width:16px;height:16px"><use href="#i-palette"/></svg></button>
+  </header>
+
+  <aside class="side">
+    <nav class="nav">
+      <button type="button" data-view="home"><svg class="ic"><use href="#i-home"/></svg><span>工作台</span></button>
+      <button type="button" data-view="session"><svg class="ic"><use href="#i-chat"/></svg><span>会话</span></button>
+      <button type="button"><svg class="ic"><use href="#i-shield"/></svg><span>审批</span><span class="count">2</span></button>
+      <button type="button"><svg class="ic"><use href="#i-list"/></svg><span>审计</span></button>
+    </nav>
+    <h6>项目</h6>
+    <div class="item"><span class="sq"></span><span class="clip">erp-core</span><span class="lvl">机密</span></div>
+    <div class="item"><span class="sq" style="opacity:.45"></span><span class="clip">erp-wms</span><span class="lvl">内部</span></div>
+    <div class="item"><span class="sq" style="opacity:.45"></span><span class="clip">docs-site</span><span class="lvl">公开</span></div>
+    <h6>最近会话</h6>
+    <div class="item"><span class="clip">修复库存扣减并发问题</span></div>
+    <div class="item"><span class="clip">重构采购单校验</span></div>
+    <div class="item"><span class="clip">补充出库接口单测</span></div>
+  </aside>
+
+  <main>
+    <section class="view" id="home"><div class="wrap">
+      <div class="row"><h1>今日</h1><span class="sub clip">11 月 22 日 周日 · erp-core</span></div>
+
+      <div class="hero" id="hero" data-art="geo">
+        <svg class="hero-art" viewBox="0 0 420 300" preserveAspectRatio="xMaxYMax meet" fill="none" aria-hidden="true">
+          <g class="art-geo" stroke="rgba(255,255,255,.5)" stroke-width="1.2">
+            <rect x="160" y="46" width="210" height="210" rx="44"/><circle cx="265" cy="151" r="92"/>
+            <rect x="215" y="101" width="100" height="100" rx="22" fill="rgba(255,255,255,.1)"/>
+            <circle cx="265" cy="151" r="34" fill="rgba(255,255,255,.22)" stroke="none"/><circle cx="357" cy="151" r="5" fill="#fff" stroke="none"/>
+          </g>
+        </svg>
+        <img class="hero-img tint img-sentinel" src="art/sentinel.webp" alt="">
+        <img class="hero-img tint img-strategist" src="art/strategist.webp" alt="">
+        <img class="hero-img img-fox" src="art/fox.webp" alt="">
+        <div class="seg" role="group" aria-label="工作模式"><button type="button" aria-pressed="true">开发</button><button type="button" aria-pressed="false">审核</button></div>
+        <button type="button" class="edit" id="hero-edit" aria-label="编辑卡片"><svg class="ic" style="width:14px;height:14px"><use href="#i-pen"/></svg></button>
+        <h2 id="hero-title">库存 + 采购</h2>
+        <p id="hero-sub">缺陷修复 SOP · 3 个任务进行中 · 上次停在“定位根因”</p>
+        <div class="foot"><span class="chip">glm-5.2</span><span class="chip">本地模型</span><span class="chip">机密</span>
+          <button type="button" class="cta" data-go="session">继续会话<i>→</i></button></div>
+      </div>
+
+      <div class="hero-editor" id="hero-editor" hidden>
+        <div class="field"><label>颜色</label><div class="opts" data-key="hero"></div></div>
+        <div class="field"><label>立绘</label><div class="opts" data-key="art"></div></div>
+        <div class="field"><label for="hero-title-input">标题</label><input id="hero-title-input" maxlength="24"></div>
+        <div class="field"><label for="hero-sub-input">说明</label><input id="hero-sub-input" maxlength="60"></div>
+        <div class="field"><span></span><div class="row"><button type="button" class="btn primary" id="hero-done">完成</button><button type="button" class="btn" id="hero-reset">恢复默认</button><span class="sub">修改实时生效；卡片与主题色、深浅色互不影响</span></div></div>
+      </div>
+
+      <div class="quick">
+        <button type="button" data-go="session"><svg class="ic"><use href="#i-plus"/></svg>新会话</button>
+        <button type="button"><svg class="ic"><use href="#i-flow"/></svg>按 SOP 修缺陷</button>
+        <button type="button"><svg class="ic"><use href="#i-search"/></svg>代码审核</button>
+        <button type="button"><svg class="ic"><use href="#i-lock"/></svg>申请提权</button>
+        <button type="button"><svg class="ic"><use href="#i-clock"/></svg>审计回放</button>
+      </div>
+
+      <div class="sect">今日概览<a>编辑</a></div>
+      <div class="grid">
+        <div class="card"><h5>今日用量<span>↑ 12%</span></h5><div class="big">1.48<small>M tokens</small></div>
+          <svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 26 25 22 50 24 75 15 100 18 125 9 150 13 175 6 200 10"/></svg>
+          <div class="meta">配额 5M · 缓存命中 64%</div></div>
+        <div class="card"><h5>权限判定</h5><div class="ring">
+          <svg width="74" height="74" viewBox="0 0 74 74" fill="none" stroke-width="7" stroke-linecap="round"><circle cx="37" cy="37" r="30" stroke="var(--line)"/><circle cx="37" cy="37" r="30" stroke="var(--ok)" stroke-dasharray="150 189" transform="rotate(-90 37 37)"/><circle cx="37" cy="37" r="30" stroke="var(--warn)" stroke-dasharray="24 189" stroke-dashoffset="-156" transform="rotate(-90 37 37)"/><circle cx="37" cy="37" r="30" stroke="var(--danger)" stroke-dasharray="5 189" stroke-dashoffset="-184" transform="rotate(-90 37 37)"/></svg>
+          <div class="legend"><span><b>187</b>允许</span><span><b>23</b>询问</span><span><b>4</b>拒绝</span></div></div></div>
+        <div class="card"><h5>待我处理<span>2</span></h5><div class="list">
+          <div><span class="tag ask">审批</span><span class="clip">数据库迁移 · 李工</span></div><div><span class="tag ask">审批</span><span class="clip">生产只读 2h · 王工</span></div><div><span class="tag ok">评审</span><span class="clip">MR !482 已通过门禁</span></div></div></div>
+        <div class="card"><h5>策略状态</h5><div class="big">v42</div><div class="meta">公司 → 供应链研发 → erp-core</div><div class="meta">签名有效 · 2 条规则处于观察模式</div></div>
+      </div>
+    </div></section>
+
+    <section class="view" id="session">
+      <div class="chat">
+        <div class="chat-head"><h1 class="clip">修复库存扣减并发问题</h1><span class="pill">SOP · 定位根因 2/5</span>
+          <button type="button" class="btn grow" id="panel-toggle"><svg class="ic"><use href="#i-diff"/></svg>改动 1</button></div>
+        <div class="scroll"><div class="thread">
+          <div class="msg user">并发下单时库存会被扣成负数，帮我定位并修复。</div>
+          <div class="tool"><b>file.read</b><span class="clip">src/stock/deduct.ts</span><span class="tag ok">允许</span></div>
+          <div class="tool"><b>search</b><span class="clip">"UPDATE stock SET qty"</span><span class="tag ok">允许</span></div>
+          <div class="msg">根因找到了：<code>deduct()</code> 先查询再更新，两步之间没有加锁。我准备改成带条件的原子更新，然后运行并发测试确认。</div>
+          <div class="tool"><b>file.write</b><span class="clip">src/stock/deduct.ts</span><span class="tag ok">允许</span></div>
+          <div class="gate" id="gate">
+            <h4><svg class="ic" style="color:var(--warn)"><use href="#i-warn"/></svg>需要你确认：执行命令</h4>
+            <code>pnpm test stock --run</code>
+            <dl><dt>命中规则</dt><dd>开发者 · shell → 询问（公司级）</dd><dt>影响范围</dt><dd>仅工作树 erp-core/.worktrees/fix-stock，无网络</dd><dt>内容来源</dt><dd>项目文件（可信）</dd></dl>
+            <div class="actions"><button type="button" class="btn primary" data-gate="允许">允许一次</button><button type="button" class="btn" data-gate="允许">本会话内允许</button><button type="button" class="btn end" data-gate="拒绝">拒绝</button></div>
+          </div>
+        </div></div>
+        <div class="composer-wrap"><div class="composer"><span class="clip">继续输入，或用 @ 引用文件</span><span class="pill">glm-5.2</span></div></div>
+      </div>
+      <div class="panel" id="panel">
+        <div class="tabs"><button type="button" aria-pressed="true">改动</button><button type="button" aria-pressed="false">终端</button><button type="button" aria-pressed="false">文件</button>
+          <button type="button" class="icon-btn close" id="panel-close" aria-label="关闭面板"><svg class="ic"><use href="#i-x"/></svg></button></div>
+        <div class="diff">
+<div class="ctx">  export async function deduct(sku, n) {</div>
+<div class="del">-   const row = await db.stock.find(sku);</div>
+<div class="del">-   if (row.qty &lt; n) throw new OutOfStock();</div>
+<div class="del">-   await db.stock.update(sku, row.qty - n);</div>
+<div class="add">+   const done = await db.stock.updateWhere(</div>
+<div class="add">+     { sku, qty: { gte: n } },</div>
+<div class="add">+     { qty: { decrement: n } },</div>
+<div class="add">+   );</div>
+<div class="add">+   if (done === 0) throw new OutOfStock();</div>
+<div class="ctx">  }</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="pop" id="pop">
+  <h5>外观</h5><div class="opts" data-key="mode"></div>
+  <h5>主题色</h5><div class="opts" data-key="accent"></div>
+</div>
+
+<script>
+// [id, label, colour, text colour on top of it]
+const ACCENTS = [
+  ["ink", "墨蓝", "#7aa2f7", "#0b0c0f"], ["vermilion", "朱", "#ff3b4e", "#fff"], ["violet", "紫", "#8b5cf6", "#fff"],
+  ["sakura", "樱", "#ff5c93", "#fff"], ["jade", "青", "#1fcf8b", "#04130c"], ["amber", "琥珀", "#f5a524", "#1a1203"],
+];
+const OPTIONS = {
+  mode: [["dark", "深色"], ["light", "浅色"], ["system", "跟随系统"]],
+  accent: ACCENTS,
+  hero: [["plain", "素色"], ["follow", "跟随主题色"], ...ACCENTS],
+  art: [["geo", "几何"], ["sentinel", "守望者"], ["strategist", "工程师"], ["fox", "小狐"], ["none", "无"]],
+};
+const DEFAULTS = { mode: "dark", accent: "ink", hero: "plain", art: "geo", title: "库存 + 采购", sub: "缺陷修复 SOP · 3 个任务进行中 · 上次停在“定位根因”" };
+const params = new URLSearchParams(location.search);
+const state = { ...DEFAULTS };
+try { Object.assign(state, JSON.parse(localStorage.getItem("fy-look") ?? "{}")); } catch {}
+for (const key of Object.keys(DEFAULTS)) if (params.has(key)) state[key] = params.get(key);
+
+const root = document.documentElement;
+const hero = document.getElementById("hero");
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const colourOf = (id) => ACCENTS.find(([key]) => key === id);
+
+function render() {
+  root.dataset.mode = state.mode === "system" ? (systemDark.matches ? "dark" : "light") : state.mode;
+  const [, , accent, ink] = colourOf(state.accent) ?? ACCENTS[0];
+  root.style.setProperty("--accent", accent);
+  root.style.setProperty("--accent-ink", ink);
+  hero.toggleAttribute("data-plain", state.hero === "plain");
+  hero.style.setProperty("--hc", state.hero === "follow" || state.hero === "plain" ? accent : colourOf(state.hero)[2]);
+  hero.dataset.art = state.art;
+  document.getElementById("hero-title").textContent = state.title;
+  document.getElementById("hero-sub").textContent = state.sub;
+  for (const [key, id] of [["title", "hero-title-input"], ["sub", "hero-sub-input"]]) {
+    const input = document.getElementById(id);
+    if (input.value !== state[key]) input.value = state[key];
+  }
+  for (const group of document.querySelectorAll(".opts")) {
+    for (const button of group.children) button.setAttribute("aria-pressed", String(button.dataset.id === state[group.dataset.key]));
+  }
+  try { localStorage.setItem("fy-look", JSON.stringify(state)); } catch {}
+}
+for (const group of document.querySelectorAll(".opts")) {
+  for (const [id, label, colour] of OPTIONS[group.dataset.key]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "opt";
+    button.dataset.id = id;
+    button.innerHTML = (colour ? `<i style="--c:${colour}"></i>` : "") + label;
+    button.onclick = () => { state[group.dataset.key] = id; render(); };
+    group.append(button);
+  }
+}
+document.getElementById("hero-title-input").oninput = (event) => { state.title = event.target.value; render(); };
+document.getElementById("hero-sub-input").oninput = (event) => { state.sub = event.target.value; render(); };
+document.getElementById("hero-reset").onclick = () => {
+  Object.assign(state, { hero: DEFAULTS.hero, art: DEFAULTS.art, title: DEFAULTS.title, sub: DEFAULTS.sub });
+  render();
+};
+systemDark.onchange = render;
+render();
+
+const pop = document.getElementById("pop");
+const togglePop = (event) => { event.stopPropagation(); pop.classList.toggle("on"); };
+document.getElementById("pop-btn").onclick = togglePop;
+const editor = document.getElementById("hero-editor");
+document.getElementById("hero-edit").onclick = () => { editor.hidden = !editor.hidden; };
+document.getElementById("hero-done").onclick = () => { editor.hidden = true; };
+if (params.has("edit")) editor.hidden = false;
+document.addEventListener("click", (event) => { if (!pop.contains(event.target)) pop.classList.remove("on"); });
+if (params.has("pop")) pop.classList.add("on");
+
+function show(view) {
+  for (const section of document.querySelectorAll(".view")) section.classList.toggle("on", section.id === view);
+  for (const button of document.querySelectorAll(".nav button")) button.setAttribute("aria-current", String(button.dataset.view === view));
+}
+for (const button of document.querySelectorAll("[data-view]")) button.onclick = () => show(button.dataset.view);
+for (const button of document.querySelectorAll("[data-go]")) button.onclick = () => show(button.dataset.go);
+show(params.get("view") ?? "home");
+
+const panel = document.getElementById("panel");
+document.getElementById("panel-toggle").onclick = () => panel.classList.toggle("open");
+document.getElementById("panel-close").onclick = () => panel.classList.remove("open");
+
+const HERO = {
+  开发: [DEFAULTS.title, DEFAULTS.sub],
+  审核: ["2 项待审 + 1 个 MR", "数据库迁移审批 · 生产只读提权 · MR !482 等你确认"],
+};
+for (const button of document.querySelectorAll(".seg button")) {
+  button.onclick = () => {
+    for (const other of button.parentElement.children) other.setAttribute("aria-pressed", String(other === button));
+    [state.title, state.sub] = HERO[button.textContent];
+    render();
+  };
+}
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+hero.onmousemove = (event) => {
+  const box = hero.getBoundingClientRect();
+  const x = (event.clientX - box.left) / box.width;
+  const y = (event.clientY - box.top) / box.height;
+  hero.style.setProperty("--mx", `${x * 100}%`);
+  hero.style.setProperty("--my", `${y * 100}%`);
+  if (!calm) hero.style.transform = `perspective(1200px) rotateX(${(0.5 - y) * 3}deg) rotateY(${(x - 0.5) * 4}deg)`;
+};
+hero.onmouseleave = () => { hero.style.transform = ""; };
+
+for (const button of document.querySelectorAll("[data-gate]")) {
+  button.onclick = () => {
+    const allowed = button.dataset.gate === "允许";
+    document.getElementById("gate").outerHTML =
+      `<div class="tool"><b>shell</b><span class="clip">pnpm test stock --run</span><span class="tag ${allowed ? "ok" : "deny"}">${allowed ? "已允许 · 已记审计" : "已拒绝 · 已记审计"}</span></div>`;
+  };
+}
+</script>
+</body>
+</html>

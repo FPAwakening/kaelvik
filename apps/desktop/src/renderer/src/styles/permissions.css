@@ -1,0 +1,137 @@
+/* ---------- Permissions: rule columns, protected paths, simulator ---------- */
+.perm {
+  display: grid;
+  gap: 10px;
+}
+.perm h5 {
+  margin: 10px 0 0;
+}
+.perm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.perm-tabs button {
+  height: 32px;
+  padding: 0 12px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.perm-tabs button[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.perm-tabs .end {
+  margin-left: auto;
+}
+.perm-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .perm-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.perm-col {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-height: 70px;
+  padding: 10px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.perm-col h5 {
+  margin: 0;
+  font-size: 12px;
+}
+.perm-col.allow h5 {
+  color: var(--ok);
+}
+.perm-col.ask h5 {
+  color: var(--warn);
+}
+.perm-col.deny h5 {
+  color: var(--danger);
+}
+.perm-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+.perm-rule code {
+  overflow-wrap: anywhere;
+}
+.perm-rule .kind,
+.perm-verdict .kind {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+}
+.perm-rule .lock {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.perm-rule .lock::before {
+  content: "🔒 ";
+}
+.perm-rule .note {
+  flex-basis: 100%;
+}
+.perm-rule .link-btn {
+  margin: 0 0 0 auto;
+}
+.perm-list {
+  display: grid;
+  gap: 6px;
+}
+.perm-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.perm-add input {
+  flex: 1 1 180px;
+}
+.perm-add input.note {
+  flex: 1 1 120px;
+}
+.perm-preview ul,
+.perm-verdict ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+.perm-verdicts {
+  display: grid;
+  gap: 8px;
+}
+.perm-verdict {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.perm-verdict.allow {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.perm-verdict.ask {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+}
+.perm-verdict.deny {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}

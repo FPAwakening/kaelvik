@@ -1,0 +1,32 @@
+[workspace]
+members = ["crates/core"]
+resolver = "2"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+rust-version = "1.90"
+
+[workspace.lints.rust]
+# Denied everywhere; the one module that talks to the operating system opts in explicitly.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+
+# The core encrypts and parses every stored conversation it reads; unoptimized, its crypto and
+# JSON dependencies are 20x slower and opening a long conversation took seconds in development.
+# Dependencies are built optimized even in debug builds (once; they are cached), the core's own
+# code stays quick to compile and debug.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1

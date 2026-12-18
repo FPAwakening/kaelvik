@@ -1,0 +1,21 @@
+{
+  "currency": "CNY",
+  "orders": [
+    { "orderId": "SO-1001", "amount": "355.20" },
+    { "orderId": "SO-1002", "amount": "15.30" },
+    { "orderId": "SO-1003", "amount": "78.00" },
+    { "orderId": "SO-1004", "amount": "80.90" },
+    { "orderId": "SO-1006", "amount": "29.00" },
+    { "orderId": "SO-1006", "amount": "29.00" },
+    { "orderId": "SO-1007", "amount": "8.00" }
+  ],
+  "payments": [
+    { "orderId": "SO-1001", "amount": "355.20" },
+    { "orderId": "SO-1002", "amount": "15.35" },
+    { "orderId": "SO-1003", "amount": "77.94" },
+    { "orderId": "SO-1005", "amount": "33.10" },
+    { "orderId": "SO-1006", "amount": "29.00" },
+    { "orderId": "SO-1007", "amount": "4.00" },
+    { "orderId": "SO-1007", "amount": "4.00" }
+  ]
+}

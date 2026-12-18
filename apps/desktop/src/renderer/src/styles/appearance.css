@@ -1,0 +1,174 @@
+/* ---------- Appearance popover ---------- */
+.pop {
+  position: fixed;
+  right: 14px;
+  top: 52px;
+  width: min(340px, calc(100vw - 28px));
+  max-height: calc(100vh - 66px);
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: 16px;
+  box-shadow: 0 24px 60px -20px var(--shadow);
+  display: none;
+  z-index: 9;
+}
+.pop.on {
+  display: block;
+  animation: rise 0.16s ease both;
+}
+.pop h5 {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 14px 0 8px;
+  display: flex;
+}
+.pop h5:first-child {
+  margin-top: 0;
+}
+.pop h5 small {
+  margin-left: auto;
+  color: var(--faint);
+  font-weight: 400;
+}
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.opt {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.opt i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.opt[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+/* The sidebar as an icon rail: automatic while the window is narrow, or the
+ * person's choice at any width (.app.thin comes from either). Projects keep an
+ * initial each; their sessions float beside the rail on hover or focus. */
+.app.thin {
+  --side: 52px;
+}
+.app.thin .side {
+  padding: 0 6px 10px;
+  overflow: visible;
+}
+.app.thin .side-top {
+  justify-content: center;
+  padding: 0;
+}
+.app.thin .side-brand b,
+.app.thin .new-task-btn span,
+.app.thin .new-task-btn kbd,
+.app.thin .side > h6,
+.app.thin .side-scroll > h6,
+.app.thin .nav button span,
+.app.thin .nav .count {
+  display: none;
+}
+.app.thin .side-brand {
+  display: none;
+}
+.app.thin .side:not(:has(.side-fold)) .side-brand {
+  display: inline-flex;
+}
+.app.thin .side-actions {
+  padding: 2px 0 6px;
+}
+.app.thin .new-task-btn,
+.app.thin .nav button,
+.app.thin .side > .item,
+.app.thin .side-scroll > .item,
+.app.thin .side .item.project {
+  justify-content: center;
+  padding: 0;
+}
+.app.thin .side-scroll {
+  overflow: visible;
+  margin: 0;
+  padding: 4px 0 8px;
+}
+.app.thin .side .item.project {
+  display: flex;
+  height: 32px;
+}
+.app.thin .side .item.project > .clip {
+  flex: none;
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  color: transparent;
+  overflow: hidden;
+}
+.app.thin .side .item.project > .clip::before {
+  content: attr(data-initial);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.app.thin .side .item.project.current > .clip::before {
+  color: var(--text);
+}
+.app.thin .side .item.project .fold,
+.app.thin .side .item.project .more,
+.app.thin .side .item.project .lvl,
+.app.thin .side .item.project .state-dot,
+.app.thin .side .item.project .sub {
+  display: none;
+}
+.app.thin .side .project {
+  position: relative;
+}
+.app.thin .side .project-sessions {
+  display: none;
+}
+.app.thin .side .project:hover .project-sessions,
+.app.thin .side .project:focus-within .project-sessions {
+  display: block;
+  position: absolute;
+  left: 44px;
+  top: -4px;
+  width: 240px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  z-index: 30;
+}
+.side-fold {
+  flex: none;
+}
+@media (max-width: 860px) {
+  .bar .pill {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,116 @@
+/* ---------- Conversation list: groups, menu, rename ---------- */
+.session-group {
+  display: grid;
+}
+.session-group .group-label {
+  padding: 8px 12px 2px;
+  font-size: 11px;
+  color: var(--faint);
+}
+.item.session {
+  position: relative;
+}
+.item.session .icon-btn.more {
+  font-size: 13px;
+  line-height: 1;
+}
+.item.session .clip .ic {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  cursor: default;
+}
+
+.row-menu {
+  position: absolute;
+  right: 8px;
+  top: 100%;
+  z-index: 20;
+  display: grid;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.row-menu button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 12px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.row-menu button:hover {
+  background: var(--accent-soft);
+}
+
+.zoom-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  overflow: auto;
+  background: rgb(0 0 0 / 0.72);
+  cursor: zoom-out;
+}
+.zoom-back img {
+  margin: auto;
+  max-width: 94vw;
+  max-height: 92vh;
+  border-radius: var(--radius-s);
+  box-shadow: 0 12px 48px rgb(0 0 0 / 0.5);
+  cursor: zoom-in;
+}
+.zoom-back img.actual {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+/* The picture can cover the whole backdrop — in actual size it always does —
+   so the way out is a control of its own, pinned to the viewport rather than
+   the scrolling box. */
+.zoom-close {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 61;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.zoom-close:hover {
+  background: rgb(0 0 0 / 0.8);
+}
+.thread img[src^="data:"] {
+  cursor: zoom-in;
+}
+input.rename {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 13px var(--font);
+}
+.archived-toggle {
+  justify-self: start;
+  margin: 4px 12px;
+  font-size: 11px;
+}

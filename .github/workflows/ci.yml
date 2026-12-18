@@ -1,0 +1,225 @@
+name: ci
+
+on:
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "design/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "design/**"
+    tags: ["v*"]
+  # Manual runs (Actions tab -> ci -> Run workflow) can also build the installers.
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "同时构建三平台安装包（package 任务）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request makes the older run's answer
+# obsolete; cancelling it saves the minutes the older run would still spend.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Runners. Every job defaults to a GitHub-hosted runner. To move CI onto your own
+# machines (for example while hosted minutes are unavailable), set repository
+# variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   CI_RUNNER_LINUX    e.g. ["self-hosted","linux"]   or a single label
+#   CI_RUNNER_WINDOWS  e.g. ["self-hosted","windows"]
+#   CI_RUNNER_MACOS    e.g. ["self-hosted","macos"]
+# Each value is JSON: a label string in quotes, or an array of labels. A platform
+# without its variable keeps the hosted runner. See docs/ci.md.
+
+jobs:
+  typescript:
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Ubuntu 24.04+ restricts unprivileged user namespaces for unconfined
+      # processes (kernel.apparmor_restrict_unprivileged_userns=1). The core's
+      # Linux command sandbox needs them - and CI is the only place the real
+      # confined path is exercised, since development happens on Windows.
+      # Lifting the restriction on a throwaway runner is the standard practice
+      # (electron#41066); it says nothing about production hosts, where the
+      # probe degrades to the advisory path by design.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ fromJSON((matrix.os == 'windows-latest' && vars.CI_RUNNER_WINDOWS) || (matrix.os == 'macos-latest' && vars.CI_RUNNER_MACOS) || (matrix.os == 'ubuntu-latest' && vars.CI_RUNNER_LINUX) || format('"{0}"', matrix.os)) }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      # Registry downloads and compiled dependencies survive between runs.
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  supply-chain:
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Licenses and the SBOM come from the same inventory of what actually
+      # ships: for an Electron app the dev dependencies are the bundle.
+      - run: node scripts/licenses.mjs --check
+      - run: node scripts/licenses.mjs --sbom sbom.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.json
+          retention-days: 30
+      # Gated on critical: the remaining highs live in electron-builder's
+      # build-time toolchain (tar/minimatch need major jumps through
+      # @electron/rebuild) and are tracked in docs/release-readiness.md.
+      - run: pnpm audit --audit-level=critical
+
+  secret-scan:
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The CLI rather than the action: the action's licensing terms depend on
+      # the account kind, the binary does not. Pinned version, checksum verified.
+      - run: |
+          curl -sSfLO https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl -sSfL -o checksums.txt https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
+          grep linux_x64 checksums.txt | sha256sum --check --status - && echo "checksum verified"
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+      - run: ./gitleaks git --verbose .
+
+  desktop-e2e:
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Electron cannot start at all under Ubuntu 24.04's user-namespace
+      # restriction (electron#41066); the runner is throwaway, so lifting it
+      # here is the standard workaround rather than shipping an AppArmor profile.
+      - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libayatana-appindicator3-1 libxtst6
+      - run: pnpm install --frozen-lockfile
+      - uses: Swatinem/rust-cache@v2
+      # The suite drives a real Electron window; xvfb supplies the display.
+      - run: xvfb-run -a pnpm e2e
+
+  # The installer must build on every platform it ships on, not only where the
+  # developer happens to sit: electron-builder resolution, the release build
+  # of the core, and the bundling each have platform-specific failure modes.
+  # macOS builds unsigned in CI (no certificate secrets on pull requests), so
+  # certificate discovery is switched off rather than failing on its absence.
+  #
+  # Packaging is the most expensive job (three platforms, macOS counts ten
+  # times), so it runs only for a release tag (v*) or a manual run that asks
+  # for it - not on every push and pull request.
+  package:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.package)
+    strategy:
+      # One platform's failure must not cancel the others: each packs a
+      # different format with different failure modes, and all three answers
+      # are wanted.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ fromJSON((matrix.os == 'windows-latest' && vars.CI_RUNNER_WINDOWS) || (matrix.os == 'macos-latest' && vars.CI_RUNNER_MACOS) || (matrix.os == 'ubuntu-latest' && vars.CI_RUNNER_LINUX) || format('"{0}"', matrix.os)) }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Smoke test the packaged Windows app
+        if: runner.os == 'Windows'
+        env:
+          KAELVIK_E2E_APP: ${{ github.workspace }}/apps/desktop/release/win-unpacked/kaelvik.exe
+        run: node --test apps/desktop/e2e/stalled.test.mjs
+      - name: Smoke test the packaged macOS app
+        if: runner.os == 'macOS'
+        run: |
+          bundles=(apps/desktop/release/mac*/Kaelvik.app/Contents)
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${bundles[0]}/Info.plist")
+          export KAELVIK_E2E_APP="$PWD/${bundles[0]}/MacOS/$executable"
+          node --test apps/desktop/e2e/stalled.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.yml
+            apps/desktop/release/*.blockmap
+          if-no-files-found: error
+          retention-days: 14
+
+  # A v* tag produces a GitHub Release holding every installer and the
+  # auto-update feeds (latest*.yml + blockmaps) next to them, so public
+  # downloads and the feed mirror come from the same artifacts. Notes are
+  # generated from the commits since the previous tag.
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [typescript, rust, desktop-e2e, supply-chain, secret-scan, package]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag --title "Kaelvik $GITHUB_REF_NAME"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

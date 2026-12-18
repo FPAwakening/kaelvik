@@ -1,0 +1,619 @@
+/* ---------- Code blocks and file links in replies ---------- */
+.code-block {
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.code-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--line);
+  font: 11px var(--mono);
+  color: var(--faint);
+}
+.code-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  background: transparent;
+  border: 0;
+}
+.code-block code {
+  font: 12px / 1.6 var(--mono);
+  background: transparent;
+  padding: 0;
+}
+.hljs-keyword,
+.hljs-built_in,
+.hljs-selector-tag {
+  color: #c678dd;
+}
+.hljs-string,
+.hljs-attr,
+.hljs-addition {
+  color: #98c379;
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol {
+  color: #d19a66;
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--faint);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-function .hljs-title,
+.hljs-section {
+  color: #61afef;
+}
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-tag {
+  color: #e5c07b;
+}
+.hljs-deletion,
+.hljs-meta {
+  color: #e06c75;
+}
+:root[data-mode="light"] .hljs-keyword,
+:root[data-mode="light"] .hljs-built_in {
+  color: #a626a4;
+}
+:root[data-mode="light"] .hljs-string,
+:root[data-mode="light"] .hljs-attr,
+:root[data-mode="light"] .hljs-addition {
+  color: #50a14f;
+}
+:root[data-mode="light"] .hljs-number,
+:root[data-mode="light"] .hljs-literal {
+  color: #986801;
+}
+:root[data-mode="light"] .hljs-title,
+:root[data-mode="light"] .hljs-section {
+  color: #4078f2;
+}
+:root[data-mode="light"] .hljs-type,
+:root[data-mode="light"] .hljs-tag {
+  color: #c18401;
+}
+.file-link {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  font: 0.92em var(--mono);
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.tool-out.job-out {
+  max-height: 260px;
+  white-space: pre-wrap;
+}
+/* First-run steps on the home page */
+.welcome {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: 14px 16px;
+  margin: 14px 0;
+  background: var(--surface-2);
+}
+.welcome-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.welcome-head h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.welcome ol {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.welcome li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.welcome li p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.welcome .num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.welcome li.done .num {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  border-color: transparent;
+}
+.welcome li.done b {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.welcome .acts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 700px) {
+  .welcome li {
+    grid-template-columns: 24px 1fr;
+  }
+  .welcome .acts {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+/* Recent projects on the home page */
+.recent-projects {
+  margin: 12px 0;
+}
+.recent-projects h3 {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 6px;
+  font-weight: 500;
+}
+.recent-projects ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.recent-projects li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.recent-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: var(--radius-m);
+  background: none;
+  border: 1px solid transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.recent-open:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+.recent-open:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.recent-open small {
+  color: var(--muted);
+}
+
+/* MCP templates and tool lists */
+.settings select.mcp-template {
+  width: auto;
+  margin-left: 8px;
+}
+.mcp-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.mcp-tools {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.mcp-tools summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.mcp-tools ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  max-height: 160px;
+  overflow: auto;
+}
+.mcp-tools li {
+  margin: 2px 0;
+}
+
+/* The worktree bar sits in its own row so the conversation keeps the rest of the height. */
+.chat {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.wt-file + .wt-file {
+  margin-top: 10px;
+}
+.wt-file-name {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The sidebar clips overflow, so the conversation menu opens inside it. */
+.row-menu {
+  right: 4px;
+  left: auto;
+  width: max-content;
+  min-width: 120px;
+}
+/* A conversation row keeps its buttons in view however long its title. */
+.session-group {
+  grid-template-columns: minmax(0, 1fr);
+}
+.item.session {
+  min-width: 0;
+}
+.item.session > .clip {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.item.session > .tag,
+.item.session > .icon-btn,
+.item.session > .session-tail {
+  flex: none;
+}
+/* Date and row actions share one grid slot so hover never shifts the title width. */
+.session-tail {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+}
+.session-tail > * {
+  grid-area: 1 / 1;
+}
+.session-when {
+  font-size: 11px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-right: 2px;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.session-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.item.session:hover .session-when,
+.item.session:focus-within .session-when,
+.item.session[data-menu-open="true"] .session-when {
+  opacity: 0;
+}
+.item.session:hover .session-acts,
+.item.session:focus-within .session-acts,
+.item.session[data-menu-open="true"] .session-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Project tree: the arrow folds, the name opens; dots say what its conversations are doing. */
+.item.project .icon-btn.fold {
+  opacity: 1;
+  width: 18px;
+  flex: none;
+  color: var(--muted);
+}
+.item.project.pending {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+.item.project.pending .sub {
+  font-weight: 400;
+}
+.state-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+}
+.state-dot.running {
+  background: var(--accent);
+  animation: working-pulse 1.4s ease-in-out infinite;
+}
+.state-dot.waiting {
+  background: var(--warn);
+}
+.project-sessions.other {
+  display: flex;
+  flex-direction: column;
+}
+.project-sessions .session-link {
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.project-sessions .session-link:hover:not(:disabled) {
+  color: var(--text);
+}
+.project-sessions .empty {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+/* While a project opens: the main area shows where it is going, not the project it left. */
+.switch-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px clamp(14px, 3cqw, 28px);
+}
+.switch-skeleton p {
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+.switch-skeleton .bone {
+  display: block;
+  height: 14px;
+  width: 60%;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%);
+  background-size: 200% 100%;
+  animation: bone-shine 1.2s linear infinite;
+}
+.switch-skeleton .bone.wide {
+  width: 85%;
+}
+.switch-skeleton .bone.short {
+  width: 35%;
+}
+@keyframes bone-shine {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* The project switcher (Ctrl/⌘+O). */
+.switcher .project-option {
+  gap: 10px;
+}
+.switcher .project-option-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.switcher .project-option-main small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.switcher .dot-count {
+  font-size: 11px;
+  flex: none;
+}
+.switcher .dot-count.running {
+  color: var(--accent-fg);
+}
+.switcher .dot-count.waiting {
+  color: var(--warn);
+}
+.switcher .add-project {
+  border-top: 1px solid var(--line);
+}
+
+/* Asked before a switch while this window's conversations are still at work. */
+.confirm-switch {
+  padding: 18px 20px;
+  gap: 10px;
+}
+.confirm-switch h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.confirm-switch ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.confirm-switch li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.confirm-switch li .clip {
+  flex: 1;
+}
+.confirm-switch .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.quick button kbd {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+/* The in-app audit viewer: an overlay inside the home page's main area. */
+.audit-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #fff);
+  padding: 20px 28px;
+  gap: 12px;
+}
+
+.audit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex: none;
+}
+
+.audit-head h3 {
+  margin: 0;
+}
+
+.audit-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  flex-wrap: wrap;
+}
+
+.audit-count {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 2px;
+}
+
+.audit-search {
+  margin-left: auto;
+  width: 240px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
+  border-radius: 6px;
+  background: var(--surface-2, transparent);
+  color: var(--text);
+  font: 12.5px var(--font, inherit);
+}
+
+.audit-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
+  border-radius: 10px;
+}
+
+/* Sticky day headers: the row's own timestamp shrinks to the clock time. */
+.audit-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 14px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted, rgba(0, 0, 0, 0.45));
+  background: var(--bg, #fff);
+  border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.06));
+}
+
+/* A blocked decision is the row a person opens the log for: tint it and let
+   the reason wrap instead of hiding behind an ellipsis. */
+.audit-row.blocked {
+  background: color-mix(in srgb, var(--danger, #c00) 7%, transparent);
+}
+
+.audit-row.blocked .audit-detail {
+  white-space: normal;
+  color: var(--text);
+}
+
+.audit-empty {
+  padding: 32px;
+  color: var(--muted, rgba(0, 0, 0, 0.45));
+  text-align: center;
+}
+
+.audit-row {
+  display: grid;
+  grid-template-columns: 72px 64px 110px minmax(120px, 1.2fr) minmax(120px, 1.6fr) minmax(
+      80px,
+      0.8fr
+    );
+  gap: 10px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  align-items: baseline;
+  border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.06));
+}
+
+.audit-row:last-child {
+  border-bottom: none;
+}
+
+.audit-ts {
+  color: var(--muted, rgba(0, 0, 0, 0.45));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.audit-decision {
+  font-weight: 600;
+}
+
+.audit-tool {
+  font-family: var(--mono, monospace);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audit-target,
+.audit-detail,
+.audit-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audit-detail {
+  color: var(--muted, rgba(0, 0, 0, 0.55));
+}
+
+.audit-who {
+  color: var(--muted, rgba(0, 0, 0, 0.45));
+  text-align: right;
+}
+.settings .card.sa-settings {
+  display: grid;
+  gap: 12px;
+}
+.sa-settings .sa-max {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sa-settings .sa-max input {
+  width: 64px;
+}

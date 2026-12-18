@@ -1,0 +1,197 @@
+/* ---------- Application additions ---------- */
+.empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  height: 100%;
+  color: var(--muted);
+  text-align: center;
+  padding: 24px;
+}
+.msg.user {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tool-out {
+  margin: -6px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  background: var(--surface-2);
+  font: 12px / 1.6 var(--mono);
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+}
+.tool-out.long > summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--muted);
+  user-select: none;
+  list-style: none;
+}
+.tool-out.long > summary::after {
+  content: " ›";
+}
+.tool-out.long[open] > summary::after {
+  content: " ⌄";
+}
+.tool-out.long > .tool-out-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 400px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+/* An opened fold expands in full. An inner scroller nested in the transcript
+   swallows the wheel before the page itself moves — with several of them on
+   screen the transcript barely scrolls at all — so the transcript stays the
+   only scroller and folding back up is how a long output is put away. */
+.tool-out.long[open] {
+  max-height: none;
+  overflow: visible;
+}
+.tool-out.long[open] > .tool-out-text {
+  max-height: none;
+  overflow-y: visible;
+}
+.pref-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+.pref-check input {
+  accent-color: var(--accent);
+}
+.notice {
+  color: var(--danger);
+  font-size: 12px;
+}
+.notice.quiet {
+  color: var(--muted);
+  white-space: pre-line;
+}
+.notice-detail summary {
+  cursor: pointer;
+}
+.notice-detail ul {
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+  list-style: none;
+}
+.notice-detail li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 3px;
+}
+.notice-detail .dlp-kind {
+  flex: none;
+  color: var(--muted);
+}
+.notice-detail li code {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  word-break: break-all;
+}
+.composer textarea {
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.55;
+  min-height: 66px;
+  max-height: 200px;
+  field-sizing: content;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.composer:focus-within {
+  box-shadow:
+    var(--shadow-composer),
+    0 0 0 3px var(--accent-soft);
+}
+.facts {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.facts b {
+  color: var(--text);
+  font-weight: 500;
+}
+.path {
+  font: 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.omni .dim {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.omni:hover,
+.omni:focus-visible {
+  border-color: var(--accent);
+}
+button.item {
+  width: 100%;
+  text-align: left;
+}
+
+/* The window's fallback when the interface itself fails to draw. */
+.crash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 640px;
+  height: 100vh;
+  margin: 0 auto;
+  padding: 48px 24px;
+  overflow: auto;
+}
+.crash h2 {
+  margin: 0;
+}
+.crash p {
+  margin: 0;
+  color: var(--muted);
+}
+.crash details {
+  width: 100%;
+}
+.crash pre {
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+}
+
+/* A message sent into a run in progress, until the run has read it. */
+.msg.user.pending {
+  opacity: 0.72;
+}

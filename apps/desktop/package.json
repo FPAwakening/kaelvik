@@ -1,0 +1,97 @@
+{
+  "name": "@kaelvik/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kaelvik desktop application",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "node scripts/dev.mjs dev",
+    "start": "node scripts/dev.mjs preview",
+    "build": "electron-vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src --testTimeout 20000",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@kaelvik/agent-runtime": "workspace:*",
+    "@kaelvik/engine": "workspace:*",
+    "@kaelvik/extensions": "workspace:*",
+    "@kaelvik/i18n": "workspace:*",
+    "@kaelvik/protocol": "workspace:*",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1",
+    "electron-updater": "^6.8.11",
+    "electron-vite": "6.0.0",
+    "highlight.js": "11.12.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  },
+  "author": "Kaelvik contributors",
+  "build": {
+    "appId": "dev.kaelvik.desktop",
+    "productName": "Kaelvik",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../../target/release",
+        "to": "bin",
+        "filter": [
+          "kaelvik-core",
+          "kaelvik-core.exe"
+        ]
+      }
+    ],
+    "electronDist": "node_modules/electron/dist",
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "../../assets/brand/app-icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "../../assets/brand/app-icon.icns"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "icon": "../../assets/brand/app-icon-256.png"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://updates.invalid/"
+      }
+    ],
+    "executableName": "kaelvik"
+  }
+}

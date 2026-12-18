@@ -1,0 +1,34 @@
+{
+  "name": "@kaelvik/agent-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Host-side runtime: connects the engine to the security core",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "cargo build --quiet -p kaelvik-core && vitest run"
+  },
+  "dependencies": {
+    "@kaelvik/engine": "workspace:*",
+    "@kaelvik/i18n": "workspace:*",
+    "@kaelvik/protocol": "workspace:*",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/pngjs": "6.0.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

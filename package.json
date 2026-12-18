@@ -1,0 +1,27 @@
+{
+  "name": "kaelvik",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Enterprise AI agent desktop with centrally enforced policy, audit and local-first data",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@12.19.0",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "check": "node scripts/generate-core-protocol.mjs --check && biome check . && node scripts/check-engine-boundary.mjs && node scripts/check-i18n.mjs && pnpm build && pnpm -r --if-present typecheck",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm build && node --test scripts/market/author.test.mjs scripts/market/reconcile.test.mjs scripts/market/order-reconcile.test.mjs && pnpm -r --workspace-concurrency=1 --if-present test",
+    "market": "pnpm -s --filter @kaelvik/extensions... build && node scripts/market/author.mjs",
+    "build": "pnpm -r --if-present build",
+    "dev": "pnpm build && cargo build -p kaelvik-core && pnpm --filter @kaelvik/desktop dev",
+    "package": "pnpm --filter @kaelvik/desktop package",
+    "e2e": "pnpm build && cargo build -p kaelvik-core && node --test --test-concurrency=1 \"apps/desktop/e2e/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.7",
+    "typescript": "7.0.2"
+  }
+}

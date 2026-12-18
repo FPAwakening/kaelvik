@@ -1,0 +1,1210 @@
+/* ---------- Hero card depth: the figure stands in front of the card and rises above its top edge ---------- */
+.hero {
+  overflow: visible;
+  margin-top: 52px;
+}
+.hero::after {
+  border-radius: inherit;
+}
+.hero-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-figure {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  top: -44px;
+  width: min(52%, 460px);
+  overflow: hidden;
+  border-bottom-right-radius: var(--radius-l);
+  pointer-events: none;
+}
+.hero-figure img {
+  position: absolute;
+  right: 5%;
+  bottom: -3%;
+  height: 106%;
+  object-fit: contain;
+  object-position: right bottom;
+  translate: calc(var(--px, 0) * -22px) calc(var(--py, 0) * -12px);
+  filter: drop-shadow(-16px 10px 22px rgba(0, 0, 0, 0.5));
+  transition: translate 0.25s ease-out;
+  animation: figure-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.hero-figure img.tint {
+  mix-blend-mode: luminosity;
+}
+.hero .cta {
+  box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.65);
+}
+@keyframes figure-in {
+  from {
+    opacity: 0;
+  }
+}
+.item.session {
+  padding-right: 2px;
+}
+.item.session > .clip {
+  flex: 1;
+  text-align: left;
+  height: 100%;
+}
+.item.session .icon-btn {
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+.item.session:hover .icon-btn,
+.item.session .icon-btn:focus-visible {
+  opacity: 1;
+}
+.hero-figure {
+  width: min(58%, 520px);
+}
+/* The wrapper is larger than the figure so its glow and shadow are never cut into a visible box.
+   No mask or clip-path here: either would isolate the image and stop the luminosity blend from tinting it. */
+.hero-figure {
+  top: -96px;
+  width: min(72%, 640px);
+}
+.hero-figure img {
+  height: calc(100% - 46px);
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.22))
+    drop-shadow(-14px 10px 18px rgba(0, 0, 0, 0.5));
+}
+.hero-figure img {
+  max-width: 96%;
+}
+.panel .diff {
+  margin: -2px 0 6px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  max-height: 320px;
+}
+.panel .tool .btn {
+  height: 24px;
+  padding: 0 9px;
+}
+.panel .tool .tag + .tag {
+  margin-left: 0;
+}
+.queue {
+  max-width: 1080px;
+  margin: 0 auto 6px;
+  display: grid;
+  /* minmax(0,…) keeps the column from growing to the row's content width, so a
+     long queued line shrinks instead of pushing the row's actions off-card. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.queue .item {
+  min-width: 0;
+}
+.queue .item .clip {
+  flex: 1 1 0;
+}
+.queue .icon-btn {
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+}
+.seg.mode {
+  background: var(--surface-2);
+  flex: none;
+}
+.seg.mode button {
+  color: var(--muted);
+  height: 22px;
+  padding: 0 10px;
+}
+.seg.mode button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.gate.plan {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pill.warn {
+  color: var(--warn, #d9a441);
+  border-color: currentColor;
+}
+.pill.recording {
+  color: var(--warn, #d9a441);
+  border-color: currentColor;
+}
+.pill.recording::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: currentColor;
+}
+.account {
+  margin-top: auto;
+  padding: 10px 6px 2px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account .who {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+}
+.account .who b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.account .btn {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+}
+.account .signin {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.account .signin code {
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+  user-select: all;
+}
+.account .signin .actions {
+  display: flex;
+  gap: 6px;
+}
+.gate .warn {
+  color: var(--warn, #d9a441);
+  margin: 6px 0;
+  font-size: 12.5px;
+}
+.by-command {
+  margin-bottom: 10px;
+  display: grid;
+  gap: 2px;
+}
+/* The task list docks at the top of the side panel. */
+.panel-tasks {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.panel-tasks > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  min-width: 0;
+}
+.panel-tasks > summary::-webkit-details-marker {
+  display: none;
+}
+.panel-tasks[open] > summary {
+  margin-bottom: 6px;
+}
+.panel-tasks-cur {
+  color: var(--muted);
+  min-width: 0;
+}
+.panel-tasks > .todo {
+  display: block;
+  padding: 2px 0 2px 18px;
+}
+.panel-tasks b {
+  font-weight: 600;
+}
+.panel-tasks .todo {
+  color: var(--muted);
+}
+.panel-tasks .todo.in_progress {
+  color: var(--text);
+  font-weight: 600;
+}
+.panel-tasks .todo.completed {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+.panel-tasks .todo.stopped {
+  color: var(--faint);
+  font-style: italic;
+}
+/* A change whose undo went through (or can no longer) is struck through. */
+.clip.reverted {
+  text-decoration: line-through;
+  color: var(--faint);
+}
+/* Each changed file folds its diff away behind the summary row. */
+details.change > summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.change > summary::before {
+  content: "›";
+  display: inline-block;
+  width: 14px;
+  flex: none;
+  color: var(--faint);
+  text-align: center;
+}
+details.change[open] > summary::before {
+  content: "⌄";
+}
+.panel .tool .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.panel .tool .clip {
+  flex: 1;
+  min-width: 0;
+}
+.panel .tool button.clip {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.panel .tool .clip.open {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.panel .tag.zero {
+  opacity: 0.4;
+}
+/* The page scrolls as a whole inside the main area; the save bar stays in reach at the bottom. */
+.settings-scroll {
+  height: 100%;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  scroll-padding-bottom: 72px;
+}
+.settings {
+  width: min(100%, 760px);
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0 auto;
+  padding: 24px 24px 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.settings h4 {
+  margin: 14px 0 0;
+}
+.settings .card.model,
+.settings .card.verify-form,
+.settings .card.lsp {
+  display: grid;
+  gap: 12px;
+}
+.settings .grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.settings label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.settings label.wide {
+  grid-column: 1 / -1;
+}
+.settings .model-name-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+}
+.settings .model-name-row input {
+  flex: 1;
+  min-width: 0;
+}
+.settings .model-name-row .pick {
+  flex-shrink: 0;
+  display: flex;
+}
+.settings .model-name-row .pick > button {
+  height: 30px;
+  white-space: nowrap;
+}
+.settings .model-name-row .pick-menu {
+  min-width: 240px;
+}
+.settings input,
+.settings select {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  min-width: 0;
+}
+.settings .actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.settings .actions .end {
+  margin-left: auto;
+}
+.settings .actions.save {
+  position: sticky;
+  bottom: 0;
+  margin: 10px -24px 0;
+  padding: 12px 24px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+.settings input,
+.settings select {
+  width: 100%;
+}
+.settings .sub {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 560px) {
+  .settings .grid,
+  .settings .role {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.settings .role {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 14px;
+  align-items: end;
+}
+.ext-group {
+  margin-bottom: 18px;
+}
+.ext-group h5 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.ext-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ext-row code {
+  font: 13px var(--mono);
+  flex: none;
+}
+.ext-row .ext-desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ext-row .btn {
+  flex: none;
+}
+.session-search {
+  margin: 2px 10px 6px;
+  width: calc(100% - 20px);
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+/* The open project's sessions sit one level under its row, with a guide line. */
+.project-sessions {
+  margin-left: 12px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.project-sessions .item.session {
+  margin-left: 8px;
+}
+.project-sessions .session-search {
+  margin-left: 8px;
+  width: calc(100% - 18px);
+}
+.project-sessions .group-label {
+  padding-left: 18px;
+}
+.project-sessions .archived-toggle {
+  margin-left: 8px;
+}
+.ctx {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+  overflow: hidden;
+}
+.ctx i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent-soft, rgba(120, 160, 255, 0.18));
+  pointer-events: none;
+}
+.ctx.warn i {
+  background: rgba(217, 164, 65, 0.25);
+}
+.ctx.warn {
+  color: var(--warn, #d9a441);
+}
+.mentions {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 100%;
+  margin-bottom: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--panel, #1a1d24);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+}
+.mentions button {
+  text-align: left;
+  padding: 6px 10px;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: 12px var(--mono);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mentions button[aria-pressed="true"],
+.mentions button:hover {
+  background: var(--accent-soft, rgba(120, 160, 255, 0.18));
+}
+.sub.warn {
+  color: var(--warn, #d9a441);
+}
+.pick {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.pick > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  max-width: 190px;
+  padding: 0 9px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 12px var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pick > button:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+.pick.on > button {
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.pick-back {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}
+.pick-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 6;
+  display: grid;
+  min-width: 100%;
+  width: max-content;
+  max-width: 280px;
+  max-height: 300px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  box-shadow: 0 -12px 40px -18px var(--shadow);
+}
+.pick-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 4px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.pick-menu button:hover {
+  background: var(--surface-2);
+}
+.pick-menu button[aria-checked="true"] {
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+.pick-menu button[aria-checked="true"]::before {
+  content: "✓ ";
+}
+/* Linked directories: checkboxes mark what the file tools can reach. */
+.linked-menu {
+  max-width: min(420px, calc(100vw - 40px));
+}
+.linked-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.linked-menu button[aria-checked="true"] {
+  color: var(--text);
+  font-weight: 400;
+}
+.linked-menu button[aria-checked="true"]::before {
+  content: none;
+}
+.linked-check {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+}
+.linked-check.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--surface-2);
+}
+.linked-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.linked-h {
+  padding: 8px 10px 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.linked-empty {
+  display: block;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: normal;
+}
+.linked-add {
+  color: var(--muted);
+}
+/* The flow menu opens upward too, but hangs off the composer bar's left side. */
+.seg.approval {
+  background: var(--surface-2);
+  flex: none;
+}
+.seg.approval button {
+  color: var(--muted);
+  height: 22px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.seg.approval button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.msg.assistant {
+  overflow-wrap: anywhere;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}
+.md p,
+.md ul,
+.md ol,
+.md pre,
+.md table,
+.md blockquote {
+  margin: 0 0 10px;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.md h1 {
+  font-size: 16px;
+}
+.md h2 {
+  font-size: 15px;
+}
+.md ul,
+.md ol {
+  padding-left: 22px;
+}
+.md li {
+  margin: 2px 0;
+}
+.md code {
+  font: 12px var(--mono);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.md pre {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: 10px 12px;
+  overflow: auto;
+}
+.md pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  line-height: 1.6;
+}
+.md table {
+  border-collapse: collapse;
+  display: block;
+  overflow: auto;
+  max-width: 100%;
+}
+.md th,
+.md td {
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  text-align: left;
+}
+.md th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.md a {
+  color: var(--accent-fg);
+}
+.md blockquote {
+  border-left: 3px solid var(--line);
+  padding-left: 12px;
+  color: var(--muted);
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 14px 0;
+}
+.work {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  padding: 8px 10px;
+}
+.work > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+  user-select: none;
+  width: fit-content;
+}
+.work > summary::after {
+  content: " ›";
+}
+.work[open] > summary::after {
+  content: " ⌄";
+}
+.work > summary:hover {
+  color: var(--text);
+}
+.work-rows,
+.activity-live {
+  display: grid;
+  /* A wide row must not stretch the track past the card. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.work-rows {
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+.activity-live {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  padding: 10px 12px 10px 16px;
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+}
+/* The command block attaches under its tool row like the output pane does. */
+.tool-row > .code-block {
+  margin: -6px 0 0;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+}
+.tool-row .when {
+  flex: none;
+  color: var(--faint);
+  font: 10px var(--mono);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tool-row:hover .when,
+.tool-row:focus-within .when {
+  opacity: 1;
+}
+.working {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 0 0;
+}
+.working {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.working span {
+  white-space: nowrap;
+}
+.working code {
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.lines-added {
+  color: var(--ok);
+}
+.lines-removed {
+  color: var(--danger);
+}
+.working::before {
+  content: "●";
+  color: var(--accent);
+  animation: working-pulse 1.2s ease-in-out infinite;
+}
+@keyframes working-pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.thinking > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+  list-style: none;
+  user-select: none;
+  width: fit-content;
+}
+.thinking > summary::after {
+  content: " ›";
+}
+.thinking[open] > summary::after {
+  content: " ⌄";
+}
+.thinking > summary:hover {
+  color: var(--text);
+}
+.thinking-text {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+  margin-top: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.changes {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.changes .head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.changes .head .grow {
+  flex: 1;
+}
+.changes .head .btn {
+  height: 26px;
+  padding: 0 10px;
+}
+.changes .file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font: 12px var(--mono);
+}
+.changes .file .clip {
+  flex: 1;
+  min-width: 0;
+}
+.diff.numbered div {
+  display: grid;
+  grid-template-columns: 38px 38px max-content;
+  padding: 0;
+}
+.diff.numbered .no {
+  color: var(--faint);
+  text-align: right;
+  padding-right: 8px;
+  user-select: none;
+}
+.diff.numbered .body {
+  padding: 0 12px 0 4px;
+}
+.diff.numbered .gap {
+  color: var(--faint);
+  background: var(--surface-2);
+  font-family: inherit;
+}
+.diff.numbered .add .body::before {
+  content: "+ ";
+}
+.diff.numbered .del .body::before {
+  content: "- ";
+}
+.diff.numbered .ctx .body::before,
+.diff.numbered .gap .body::before {
+  content: "  ";
+}
+.standing {
+  max-width: 1080px;
+  margin: 0 auto 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  width: fit-content;
+}
+.standing:hover {
+  color: var(--text);
+}
+/* The conversation column never grows past its share: wide content wraps or scrolls inside it. */
+.chat {
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer-bar {
+  row-gap: 8px;
+}
+.msg.user {
+  overflow-wrap: anywhere;
+}
+.changes .head .btn {
+  flex: none;
+}
+/* Wrapped onto a second row, the pickers and the send button keep to the right. */
+.composer-bar .tail {
+  margin-left: auto;
+}
+/* A "?" whose note appears on hover or keyboard focus; keeps explanations off the page. */
+.tip {
+  position: relative;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  cursor: help;
+  vertical-align: -2px;
+}
+.tip:hover,
+.tip:focus-within {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.tip-bubble {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: -8px;
+  width: min(340px, 78vw);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.6;
+  white-space: normal;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  cursor: text;
+}
+.tip:hover .tip-bubble,
+.tip:focus-within .tip-bubble {
+  display: block;
+}
+.settings textarea {
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 12px var(--mono);
+  resize: vertical;
+  width: 100%;
+  min-width: 0;
+}
+.settings label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  height: 30px;
+}
+.settings label.check input {
+  width: auto;
+  height: auto;
+}
+.settings > .btn {
+  justify-self: start;
+}
+.attach-row {
+  max-width: 1080px;
+  margin: 0 auto 6px;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  align-items: center;
+  scrollbar-width: thin;
+}
+.attach-row .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 240px;
+  flex: none;
+}
+.attach-row .attach-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.attach-row .attach-ref:hover {
+  text-decoration: underline;
+}
+.attach-row .pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.attach-row .icon-btn {
+  width: 16px;
+  height: 16px;
+}
+
+.tool-images {
+  margin: 6px 0 8px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tool-images img {
+  max-width: min(480px, 100%);
+  max-height: 300px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.msg.user .attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: center;
+}
+.msg.user .attached img {
+  max-width: 180px;
+  max-height: 140px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  object-fit: contain;
+}
+.side h6.with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+/* The session heading's buttons stay one right-packed group: they drop under
+   the title before the sidebar can clip them. */
+.side h6 .h6-acts {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.side h6.with-action .icon-btn {
+  width: 20px;
+  height: 20px;
+}
+.item.session .tag {
+  flex: none;
+  font-size: 10px;
+}
+.tool.job .btn {
+  height: 22px;
+  padding: 0 8px;
+  flex: none;
+}
+.suggest {
+  max-width: 1080px;
+  margin: 0 auto 6px;
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  overflow: hidden;
+}
+.suggest button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 12px;
+  text-align: left;
+  min-width: 0;
+}
+.suggest button:hover {
+  background: var(--surface-2);
+}
+.suggest b {
+  font: 12px var(--mono);
+  flex: none;
+}
+.settings code {
+  font: 12px var(--mono);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+/* ---------- Home without the hero card extension: a plain intro with the same facts and action ---------- */
+.intro {
+  margin-top: 18px;
+  display: grid;
+  gap: 18px;
+  padding: 22px 26px 20px;
+  border-radius: var(--radius-xl);
+  background: var(--hero-wash);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-card);
+}
+.intro h2 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.intro p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.intro .foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.intro .chip {
+  background: var(--surface-2);
+  color: var(--muted);
+  backdrop-filter: none;
+}
+.intro .cta i {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+@container (max-width: 560px) {
+  .intro .chip:nth-child(n + 2) {
+    display: none;
+  }
+}

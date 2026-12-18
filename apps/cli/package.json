@@ -1,0 +1,28 @@
+{
+  "name": "@kaelvik/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kaelvik agent on the command line: same engine, same security core as the desktop app",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "kaelvik": "./dist/index.js",
+    "cirqua": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "cargo build --quiet -p kaelvik-core && vitest run"
+  },
+  "dependencies": {
+    "@kaelvik/agent-runtime": "workspace:*",
+    "@kaelvik/i18n": "workspace:*",
+    "@kaelvik/engine": "workspace:*",
+    "@kaelvik/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

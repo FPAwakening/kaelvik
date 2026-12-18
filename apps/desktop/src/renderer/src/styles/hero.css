@@ -1,0 +1,399 @@
+/* ---------- Hero card: colour and artwork are its own settings ---------- */
+.hero {
+  --hc: var(--accent);
+  position: relative;
+  margin-top: 18px;
+  min-height: 232px;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  color: #fff;
+  padding: 22px 26px 74px;
+  background: linear-gradient(120deg, var(--hc), color-mix(in srgb, var(--hc) 34%, #000));
+  box-shadow:
+    0 18px 50px -20px color-mix(in srgb, var(--hc) 70%, transparent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition:
+    transform 0.2s ease-out,
+    box-shadow 0.3s;
+}
+.hero[data-plain] {
+  color: var(--text);
+  background: var(--hero-wash);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-card);
+}
+.hero[data-plain]::after {
+  background: radial-gradient(
+    520px 260px at var(--mx, 78%) var(--my, 30%),
+    color-mix(in oklab, var(--accent) 14%, transparent),
+    transparent 60%
+  );
+}
+.hero[data-plain] .seg {
+  background: var(--tile);
+}
+.hero[data-plain] .seg button {
+  color: var(--muted);
+}
+.hero[data-plain] .seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.hero[data-plain] p {
+  opacity: 1;
+  color: var(--muted);
+}
+.hero[data-plain] .chip {
+  background: var(--tile);
+  color: var(--muted);
+  backdrop-filter: none;
+}
+.hero[data-plain] .cta {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-composer);
+}
+.hero[data-plain] .edit {
+  background: var(--tile);
+  color: var(--muted);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    520px 260px at var(--mx, 78%) var(--my, 30%),
+    rgba(255, 255, 255, 0.15),
+    transparent 60%
+  );
+}
+.hero-art {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 112%;
+  max-width: 62%;
+  pointer-events: none;
+}
+.hero-art g {
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.hero[data-art="geo"] .art-geo {
+  opacity: 1;
+}
+/* Greyscale artwork takes on the card colour through the luminosity blend. */
+.hero > :not(.hero-clip, .hero-figure) {
+  position: relative;
+  z-index: 1;
+}
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(8px);
+}
+.seg button {
+  height: 24px;
+  padding: 0 13px;
+  border-radius: 99px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.seg button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.95);
+  color: #111;
+  font-weight: 600;
+}
+.hero h2 {
+  font-size: clamp(24px, 4.2cqw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 24px;
+  line-height: 1.12;
+  max-width: 60%;
+  text-wrap: balance;
+}
+.hero p {
+  margin-top: 10px;
+  opacity: 0.8;
+  max-width: 56%;
+}
+.hero .foot {
+  position: absolute;
+  left: 26px;
+  right: 22px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.3);
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+.cta {
+  margin-left: auto;
+  height: 44px;
+  padding: 0 6px 0 20px;
+  border-radius: 99px;
+  background: rgba(10, 10, 12, 0.82);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+  flex: none;
+}
+.cta i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--hc);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  transition: transform 0.2s;
+}
+.hero[data-plain] .cta i {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.cta:hover i {
+  transform: translateX(3px);
+}
+.edit {
+  position: absolute !important;
+  right: 18px;
+  top: 16px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.28);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+@container (max-width: 620px) {
+  .hero h2,
+  .hero p {
+    max-width: 100%;
+  }
+  .hero-clip,
+  .hero-figure {
+    display: none;
+  }
+  .hero .chip:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+.hero-editor {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  display: grid;
+  gap: 10px;
+  animation: rise 0.18s ease both;
+}
+.field {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.field label {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.field input {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  min-width: 0;
+  max-width: 420px;
+}
+.field input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.field .row {
+  flex-wrap: wrap;
+}
+.quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.quick button {
+  height: 74px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  transition: 0.15s;
+}
+.quick button:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+.quick .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-fg);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: 14px 16px;
+  min-height: 128px;
+  min-width: 0;
+  box-shadow: var(--shadow-card);
+}
+.card h5 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.card h5 span {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+.card h5 .range-tabs {
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  display: flex;
+  gap: 2px;
+}
+.range-tabs button {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.range-tabs button:hover {
+  color: inherit;
+}
+.range-tabs button[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+.big {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.big small {
+  font-size: 12px;
+  color: var(--faint);
+  font-weight: 400;
+  margin-left: 4px;
+}
+.meta {
+  color: var(--faint);
+  font-size: 11px;
+  margin-top: 6px;
+}
+.spark {
+  width: 100%;
+  height: 34px;
+  margin-top: 8px;
+  color: var(--accent-fg);
+}
+.ring {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+.legend {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.legend b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+}
+.list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.list div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+.tag {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+  flex: none;
+}
+.tag.ask {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+.tag.deny {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+.tag.ok {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}

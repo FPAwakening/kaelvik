@@ -1,0 +1,12 @@
+# gitleaks configuration. The scanner's own test fixtures in secrets.rs are
+# synthetic credential-shaped strings the scanner must recognize - excluding
+# them anywhere else would blind the scan, so the allowlist is pinned to that
+# one file. A real secret pasted into that file would be missed; test fixtures
+# there must stay obviously synthetic.
+[allowlist]
+paths = ['''crates/core/src/secrets\.rs''']
+regexes = [
+  '''glpat-''',
+  '''gitea_pat_''',
+  '''[a-zA-Z0-9]{40}''',
+]

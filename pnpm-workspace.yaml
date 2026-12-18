@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+  - connectors/*
+
+minimumReleaseAge: 10080
+
+# Packages allowed to run install scripts. Everything else is blocked.
+allowBuilds:
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+
+overrides:
+  cross-spawn: ">=7.1.0"
+
+# cross-spawn 7.1.0 fixes a critical vulnerability (GHSA) and is exempted from
+# the 7-day maturation exactly at that version; anything newer still waits.
+minimumReleaseAgeExclude:
+  - cross-spawn@7.1.0

@@ -1,0 +1,21 @@
+node_modules/
+dist/
+out/
+target/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+design/art-src/
+# User-supplied hero artwork; not part of the product.
+apps/desktop/src/renderer/src/assets/art/local/
+.kaelvik-server/
+.kaelvik-server-runner/
+.cirqua-server/
+apps/desktop/release/
+
+# TypeScript incremental build state.
+*.tsbuildinfo

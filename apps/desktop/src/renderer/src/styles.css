@@ -1,0 +1,19 @@
+/* Split by section: every file under styles/ is a slice of what used to be
+   one file, imported in the original order so the cascade is unchanged. */
+@import "./styles/base.css";
+@import "./styles/shell.css";
+@import "./styles/hero.css";
+@import "./styles/session.css";
+@import "./styles/appearance.css";
+@import "./styles/additions.css";
+@import "./styles/home.css";
+@import "./styles/market.css";
+@import "./styles/settings.css";
+@import "./styles/permissions.css";
+@import "./styles/org.css";
+@import "./styles/shortcuts.css";
+@import "./styles/overlays.css";
+@import "./styles/sessions.css";
+@import "./styles/review.css";
+@import "./styles/markdown.css";
+@import "./styles/verify.css";

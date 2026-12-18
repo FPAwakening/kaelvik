@@ -1,0 +1,60 @@
+/* ---------- Joining an organization ---------- */
+.wizard {
+  display: grid;
+  gap: 10px;
+}
+.wizard-steps {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 12px;
+  color: var(--muted);
+}
+.wizard-steps li::before {
+  counter-increment: step;
+  content: counter(step) " ";
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.wizard-steps li.on {
+  color: var(--text);
+  font-weight: 600;
+}
+.wizard-steps li.on::before {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.wizard-steps li.done::before {
+  content: "✓";
+  background: color-mix(in srgb, var(--ok) 30%, var(--surface-2));
+}
+.wizard-key {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.fingerprint {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+.settings label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.settings label.check input {
+  height: auto;
+}

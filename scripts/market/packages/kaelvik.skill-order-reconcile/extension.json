@@ -1,0 +1,17 @@
+{
+  "id": "kaelvik.skill-order-reconcile",
+  "name": "订单对账",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "按订单号只读核对人民币订单和收款，列出缺单、重复记录和金额差异，支持按分设置容差。",
+  "author": {
+    "name": "Kaelvik"
+  },
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "kaelvik": ">=0.0.0"
+  },
+  "tags": ["ERP", "对账", "财务", "只读"],
+  "permissions": ["agent.skill"],
+  "entry": "SKILL.md"
+}

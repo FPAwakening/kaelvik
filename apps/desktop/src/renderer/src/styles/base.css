@@ -1,0 +1,170 @@
+/* Three independent settings drive every colour:
+   data-mode   -> neutrals (dark / light)
+   --accent    -> theme colour, set from script
+   .hero --hc  -> hero card colour, set from script, independent of the theme */
+:root {
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 18px;
+  --radius-xl: 22px;
+  --font: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --ok: #40c977;
+  --warn: #f5a524;
+  --danger: #f25f5c;
+  --accent: #7aa2f7;
+  --accent-ink: #0b0c0f;
+  --accent-soft: color-mix(in oklab, var(--accent) 16%, transparent);
+  --accent-glow: color-mix(in oklab, var(--accent) 28%, transparent);
+  --titlebar-h: 44px;
+}
+[data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #141417;
+  --bg-side: #0e0e11;
+  --bg-dock: #18181c;
+  --surface: #1e1e24;
+  --surface-2: #26262e;
+  --raised: #2c2c36;
+  --line: color-mix(in oklab, #ffffff 9%, transparent);
+  --line-strong: color-mix(in oklab, #ffffff 16%, transparent);
+  --tile: color-mix(in oklab, #ffffff 4.2%, transparent);
+  --tile-hover: color-mix(in oklab, #ffffff 7%, transparent);
+  --text: #f3f3f5;
+  --muted: color-mix(in oklab, #ffffff 66%, transparent);
+  --faint: color-mix(in oklab, #ffffff 40%, transparent);
+  --accent-fg: var(--accent);
+  --shadow: rgba(0, 0, 0, 0.55);
+  --shadow-card:
+    0 1px 0 color-mix(in oklab, #fff 5%, transparent) inset, 0 12px 40px -18px rgba(0, 0, 0, 0.65);
+  --shadow-composer:
+    0 10px 36px rgba(0, 0, 0, 0.38), 0 0 0 1px color-mix(in oklab, #ffffff 8%, transparent);
+  --hero-wash:
+    radial-gradient(
+      120% 90% at 78% 20%,
+      color-mix(in oklab, var(--accent) 22%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(160deg, #1c2230 0%, #161820 48%, #12141a 100%);
+  --del: #f59ca0;
+  --add: #8fe3bd;
+}
+[data-mode="light"] {
+  color-scheme: light;
+  --bg: #f6f6f8;
+  --bg-side: #ececf0;
+  --bg-dock: #f3f3f6;
+  --surface: #ffffff;
+  --surface-2: #ededf1;
+  --raised: #ffffff;
+  --line: color-mix(in oklab, #161618 9%, transparent);
+  --line-strong: color-mix(in oklab, #161618 15%, transparent);
+  --tile: color-mix(in oklab, #161618 3.8%, transparent);
+  --tile-hover: color-mix(in oklab, #161618 6.5%, transparent);
+  --text: #161618;
+  --muted: color-mix(in oklab, #161618 64%, transparent);
+  --faint: color-mix(in oklab, #161618 42%, transparent);
+  --accent-fg: color-mix(in oklab, var(--accent) 72%, #000);
+  --shadow: rgba(15, 20, 35, 0.14);
+  --shadow-card: 0 1px 0 #fff inset, 0 10px 28px -16px rgba(15, 20, 35, 0.18);
+  --shadow-composer:
+    0 8px 28px rgba(15, 20, 35, 0.08), 0 0 0 1px color-mix(in oklab, #161618 8%, transparent);
+  --hero-wash:
+    radial-gradient(
+      120% 90% at 78% 18%,
+      color-mix(in oklab, var(--accent) 18%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(160deg, #eef2fb 0%, #f7f8fb 50%, #ffffff 100%);
+  --del: #b3262b;
+  --add: #14774d;
+  --ok: #1f9d68;
+  --warn: #b7791f;
+}
+:root:not([data-theme=""]) {
+  --bg-side: var(--surface);
+  --bg-dock: var(--surface);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 52%, transparent);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-button {
+  display: none;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  font: 13px / 1.5 var(--font);
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden;
+  transition:
+    background 0.3s,
+    color 0.3s;
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+svg {
+  flex: none;
+}
+.ic {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The hidden attribute must outrank every display rule of any class. */
+[hidden] {
+  display: none !important;
+}

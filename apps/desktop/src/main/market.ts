@@ -1,0 +1,472 @@
+import { randomUUID } from "node:crypto";
+import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  canonicalJson,
+  EXTENSION_POINTS,
+  ExtensionError,
+  ExtensionManager,
+  type HeroCardContent,
+  type InstalledExtension,
+  OFFICIAL_KEYS,
+  permissionText,
+  resolveSources,
+  sha256Hex,
+  sourcesFromEnvironment,
+  type ThemeContent,
+} from "@kaelvik/extensions";
+import {
+  type ExtensionPolicy,
+  type MarketSourceSpec,
+  parseExtensionPolicy,
+} from "@kaelvik/protocol";
+import type {
+  ActiveExtensions,
+  InstalledView,
+  MarketDetails,
+  MarketItem,
+  MarketResult,
+  MarketSignerChange,
+  MarketSourceReview,
+  MarketState,
+} from "../shared.js";
+import { currentLocale, t } from "./i18n.js";
+
+const IMAGE_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+};
+
+/** Somewhere the extension actions can go on the audit record: the project's security core, when one runs. */
+export interface ExtensionAuditor {
+  recordExtension(target: string, decision: string, detail: string): Promise<void>;
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof ExtensionError) return error.message;
+  return error instanceof Error ? error.message : String(error);
+}
+
+const fingerprint = (key: string) => sha256Hex(Buffer.from(key, "hex"));
+const revisionOf = (sources: MarketSourceSpec[]) => sha256Hex(canonicalJson(sources));
+
+function changedTrust(
+  before: MarketSourceSpec[],
+  after: MarketSourceSpec[],
+  action: MarketSignerChange["action"],
+): MarketSignerChange[] {
+  return after.flatMap((source) => {
+    const previous = before.find((entry) => entry.id === source.id && entry.url === source.url);
+    return Object.entries(source.keys ?? {}).flatMap(([keyId, key]) =>
+      previous?.keys?.[keyId] === key
+        ? []
+        : [{ sourceId: source.id, keyId, url: source.url, fingerprint: fingerprint(key), action }],
+    );
+  });
+}
+
+function view(item: InstalledExtension): InstalledView {
+  return {
+    id: item.id,
+    name: item.name,
+    type: item.type,
+    version: item.version,
+    source: item.source,
+    enabled: item.enabled,
+    status: item.status,
+    ...(item.reason === undefined ? {} : { reason: item.reason }),
+    installedAt: item.installedAt,
+    keyId: item.signer.keyId,
+    ...(item.previousVersion ? { previousVersion: item.previousVersion } : {}),
+  };
+}
+
+/**
+ * The desktop's side of the extension market. Packages live under
+ * `<userData>/extensions`; the organization's signed policy decides the
+ * sources and kinds when it says anything; every action goes on the audit
+ * record through the security core, held back in a file while no project is
+ * open and handed over as soon as one is.
+ */
+export class Market {
+  readonly #dir: string;
+  readonly #manager: ExtensionManager;
+  readonly #ready: Promise<void>;
+  readonly #auditor: () => ExtensionAuditor | undefined;
+  /** The last extension rules a verified policy carried, kept for the times no project's core is running. */
+  #orgRules: ExtensionPolicy | undefined;
+  #saving = false;
+  readonly #reviews = new Map<string, { digest: string; expires: number }>();
+
+  constructor(options: {
+    dir: string;
+    appVersion: string;
+    auditor: () => ExtensionAuditor | undefined;
+  }) {
+    this.#dir = options.dir;
+    this.#auditor = options.auditor;
+    const environment = sourcesFromEnvironment(process.env.KAELVIK_MARKET_SOURCES);
+    this.#manager = new ExtensionManager({
+      dir: options.dir,
+      appVersion: options.appVersion,
+      rules: (personal) => resolveSources({ policy: this.#orgRules, personal, environment }),
+      audit: (entry) =>
+        this.#record(`${entry.id}@${entry.version}`.slice(0, 200), entry.action, entry.detail),
+    });
+    this.#ready = this.#loadPolicy();
+  }
+
+  async #record(target: string, decision: string, detail: string): Promise<void> {
+    const core = this.#auditor();
+    if (core !== undefined) {
+      try {
+        await core.recordExtension(target, decision, detail);
+        return;
+      } catch {
+        // Kept for later below.
+      }
+    }
+    await mkdir(this.#dir, { recursive: true });
+    await appendFile(this.#pending(), `${JSON.stringify({ target, decision, detail })}\n`);
+  }
+
+  #pending(): string {
+    return join(this.#dir, "audit-pending.jsonl");
+  }
+
+  /** Reads the rules kept from the last verified policy. */
+  async #loadPolicy(): Promise<void> {
+    try {
+      const parsed = parseExtensionPolicy(
+        JSON.parse(await readFile(join(this.#dir, "policy.json"), "utf8")),
+      );
+      this.#orgRules = typeof parsed === "string" ? undefined : parsed;
+    } catch {
+      this.#orgRules = undefined;
+    }
+  }
+
+  /**
+   * Takes the rules of the policy now in force. A signed policy's rules (or
+   * their absence) replace what was kept; an unsigned one changes nothing
+   * while the desktop is managed, and clears them when it is not.
+   */
+  async applyPolicy(policy: {
+    signed: boolean;
+    managed: boolean;
+    extensions?: unknown;
+  }): Promise<void> {
+    await this.#ready;
+    if (!policy.signed && policy.managed) return;
+    const parsed =
+      policy.signed && policy.extensions !== undefined
+        ? parseExtensionPolicy(policy.extensions)
+        : undefined;
+    const rules = typeof parsed === "string" ? undefined : parsed;
+    if (JSON.stringify(rules) === JSON.stringify(this.#orgRules)) return;
+    this.#reviews.clear();
+    this.#orgRules = rules;
+    await mkdir(this.#dir, { recursive: true });
+    if (rules === undefined) await rm(join(this.#dir, "policy.json"), { force: true });
+    else await writeFile(join(this.#dir, "policy.json"), JSON.stringify(rules));
+  }
+
+  /** Hands what was recorded while no core was running to the one that now is. */
+  async flushAudit(core: ExtensionAuditor): Promise<void> {
+    let text: string;
+    try {
+      text = await readFile(this.#pending(), "utf8");
+    } catch {
+      return;
+    }
+    await rm(this.#pending(), { force: true });
+    for (const line of text.split("\n")) {
+      if (line.trim() === "") continue;
+      try {
+        const record = JSON.parse(line) as { target: string; decision: string; detail: string };
+        await core.recordExtension(record.target, record.decision, record.detail);
+      } catch {
+        // A line that cannot be read or recorded is dropped rather than blocking the rest.
+      }
+    }
+  }
+
+  async state(): Promise<MarketState> {
+    await this.#ready;
+    const rules = await this.#manager.rules();
+    const personal = rules.disabled || rules.managed ? [] : await this.#manager.personalSources();
+    return {
+      disabled: rules.disabled,
+      managed: rules.managed,
+      ...(rules.types === undefined ? {} : { types: [...rules.types] }),
+      sources: rules.sources.map(({ id, name, url, origin, keys }) => ({
+        id,
+        name,
+        url,
+        origin,
+        signers: Object.entries(keys ?? {}).map(([keyId, key]) => ({
+          keyId,
+          fingerprint: fingerprint(key),
+        })),
+      })),
+      personal,
+      sourceRevision: revisionOf(personal),
+      installed: (await this.#manager.installed()).map(view),
+      points: EXTENSION_POINTS,
+    };
+  }
+
+  async catalog(): Promise<{
+    items: MarketItem[];
+    problems: { source: string; message: string }[];
+  }> {
+    try {
+      await this.#ready;
+      return await this.#manager.catalog();
+    } catch (error) {
+      return { items: [], problems: [{ source: "", message: errorText(error) }] };
+    }
+  }
+
+  async details(
+    source: unknown,
+    id: unknown,
+    hash: unknown,
+  ): Promise<MarketDetails | { error: string }> {
+    if (
+      typeof source !== "string" ||
+      typeof id !== "string" ||
+      typeof hash !== "string" ||
+      !/^[0-9a-f]{64}$/.test(hash)
+    )
+      return { error: t("main.market.badRequest") };
+    try {
+      await this.#ready;
+      const findSource = async () =>
+        (await this.#manager.rules()).sources.find((entry) => entry.id === source);
+      const before = await findSource();
+      const manifest = await this.#manager.details(source, id, hash);
+      const after = await findSource();
+      const signer = after?.trusted[manifest.signature.keyId];
+      if (
+        !signer ||
+        before?.url !== after?.url ||
+        before?.trusted[manifest.signature.keyId] !== signer
+      )
+        return { error: t("market.source.stale") };
+      return {
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        type: manifest.type,
+        description: manifest.description,
+        author: manifest.author.name,
+        ...(manifest.license === undefined ? {} : { license: manifest.license }),
+        ...(manifest.homepage === undefined ? {} : { homepage: manifest.homepage }),
+        engines: manifest.engines.kaelvik,
+        permissions: manifest.permissions.map((permission) => ({
+          id: permission,
+          text: permissionText(permission),
+        })),
+        files: manifest.files.length,
+        size: manifest.files.reduce((sum, file) => sum + file.size, 0),
+        keyId: manifest.signature.keyId,
+        fingerprint: fingerprint(signer),
+      };
+    } catch (error) {
+      return { error: errorText(error) };
+    }
+  }
+
+  async #act(work: () => Promise<unknown>): Promise<MarketResult> {
+    try {
+      await this.#ready;
+      await work();
+      return { state: await this.state() };
+    } catch (error) {
+      return { error: errorText(error) };
+    }
+  }
+
+  install(source: unknown, id: unknown, hash: unknown): Promise<MarketResult> {
+    if (
+      typeof source !== "string" ||
+      typeof id !== "string" ||
+      typeof hash !== "string" ||
+      !/^[0-9a-f]{64}$/.test(hash)
+    )
+      return Promise.resolve({ error: t("main.market.badRequest") });
+    return this.#act(() => this.#manager.install(source, id, hash));
+  }
+
+  update(id: unknown, hash: unknown): Promise<MarketResult> {
+    if (typeof id !== "string" || typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash))
+      return Promise.resolve({ error: t("main.market.badRequest") });
+    return this.#act(() => this.#manager.update(id, hash));
+  }
+
+  rollback(id: unknown): Promise<MarketResult> {
+    if (typeof id !== "string") return Promise.resolve({ error: t("main.market.badRequest") });
+    return this.#act(() => this.#manager.rollback(id));
+  }
+
+  setEnabled(id: unknown, enabled: unknown): Promise<MarketResult> {
+    if (typeof id !== "string" || typeof enabled !== "boolean")
+      return Promise.resolve({ error: t("main.market.badRequest") });
+    return this.#act(() => this.#manager.setEnabled(id, enabled));
+  }
+
+  uninstall(id: unknown): Promise<MarketResult> {
+    if (typeof id !== "string") return Promise.resolve({ error: t("main.market.badRequest") });
+    return this.#act(() => this.#manager.uninstall(id));
+  }
+
+  async #proposal(sources: unknown, revision: unknown) {
+    await this.#ready;
+    const rules = await this.#manager.rules();
+    if (rules.disabled || rules.managed)
+      throw new ExtensionError(t(rules.disabled ? "market.disabled" : "market.sources.managed"));
+    const parsed = parseExtensionPolicy({ sources });
+    if (typeof parsed === "string") throw new ExtensionError(parsed);
+    const after = parsed.sources;
+    if (!after) throw new ExtensionError(t("main.market.badRequest"));
+    const before = await this.#manager.personalSources();
+    if (revision !== revisionOf(before)) throw new ExtensionError(t("market.source.stale"));
+    for (const source of after) {
+      if (rules.sources.some((entry) => entry.origin !== "personal" && entry.id === source.id))
+        throw new ExtensionError(t("main.market.badRequest"));
+      for (const [keyId, key] of Object.entries(source.keys ?? {})) {
+        if (Object.hasOwn(OFFICIAL_KEYS, keyId) && OFFICIAL_KEYS[keyId] !== key)
+          throw new ExtensionError(t("market.source.reserved"));
+      }
+    }
+    const changes = [
+      ...changedTrust(after, before, "revoke"),
+      ...changedTrust(before, after, "trust"),
+    ];
+    return { after, changes, digest: `${revision}:${revisionOf(after)}` };
+  }
+
+  async reviewSources(
+    sources: unknown,
+    revision: unknown,
+  ): Promise<MarketSourceReview | { error: string }> {
+    try {
+      const { digest, changes } = await this.#proposal(sources, revision);
+      const token = randomUUID();
+      if (this.#reviews.size >= 16) this.#reviews.delete(this.#reviews.keys().next().value ?? "");
+      this.#reviews.set(token, { digest, expires: Date.now() + 5 * 60_000 });
+      return { token, changes };
+    } catch (error) {
+      return { error: errorText(error) };
+    }
+  }
+
+  saveSources(sources: unknown, revision?: unknown, token?: unknown): Promise<MarketResult> {
+    return this.#act(async () => {
+      if (this.#saving) throw new ExtensionError(t("market.source.stale"));
+      this.#saving = true;
+      try {
+        const { after, changes, digest } = await this.#proposal(sources, revision);
+        if (changes.length) {
+          const ticket = typeof token === "string" ? this.#reviews.get(token) : undefined;
+          if (typeof token === "string") this.#reviews.delete(token);
+          if (ticket?.digest !== digest || ticket.expires <= Date.now())
+            throw new ExtensionError(t("market.source.stale"));
+        }
+        const problem = await this.#manager.setPersonalSources(after);
+        if (problem !== undefined) throw new ExtensionError(problem);
+        this.#reviews.clear();
+        for (const change of changes) {
+          await this.#record(
+            `market:${change.sourceId}:${change.keyId}`,
+            change.action === "trust" ? "enabled" : "disabled",
+            `${change.action === "trust" ? "trusted" : "revoked"} Ed25519 SHA-256: ${change.fingerprint}`,
+          );
+        }
+      } finally {
+        this.#saving = false;
+      }
+    });
+  }
+
+  /**
+   * Active skill extensions: signed, hash-verified markdown and nothing else.
+   * The agent reads them as skills; installing one never runs market code.
+   * A package may word its skill per locale in sibling files named after the
+   * entry (`SKILL.en.md` beside `SKILL.md`). The pick is the exact locale,
+   * then the bare language, then the entry itself — the publisher's own
+   * wording, never a guess at which other language the person might read.
+   */
+  async activeSkills(): Promise<{ id: string; content: string }[]> {
+    await this.#ready;
+    const active = await this.#manager.active<string>("skill").catch(() => []);
+    const locale = currentLocale();
+    return Promise.all(
+      active.map(async (extension) => {
+        const entry = extension.manifest.entry;
+        const stem = entry.replace(/\.md$/i, "");
+        const paths = new Set(extension.manifest.files.map((file) => file.path));
+        const candidates = [`${stem}.${locale}.md`, `${stem}.${locale.split("-")[0]}.md`];
+        for (const path of candidates) {
+          if (path === entry || !paths.has(path)) continue;
+          try {
+            const text = (await extension.read(path)).toString("utf8");
+            if (text.trim() !== "") return { id: extension.manifest.id, content: text };
+          } catch {
+            break;
+          }
+        }
+        return { id: extension.manifest.id, content: extension.content };
+      }),
+    );
+  }
+
+  /** What the active extensions give the interface; pictures become data URLs. */
+  async active(): Promise<ActiveExtensions> {
+    await this.#ready;
+    const result: ActiveExtensions = { themes: [] };
+    const [card] = await this.#manager.active<HeroCardContent>("hero-card");
+    if (card !== undefined) {
+      const artwork: NonNullable<ActiveExtensions["heroCard"]>["artwork"] = [];
+      for (const art of card.content.artwork) {
+        const type = IMAGE_TYPES[art.file.split(".").at(-1)?.toLowerCase() ?? ""];
+        if (type === undefined) continue;
+        try {
+          const data = (await card.read(art.file)).toString("base64");
+          artwork.push({
+            id: art.id,
+            label: art.label,
+            src: `data:${type};base64,${data}`,
+            tint: art.tint === true,
+          });
+        } catch {
+          // A picture that is no longer what was signed is left out.
+        }
+      }
+      result.heroCard = {
+        id: card.manifest.id,
+        title: card.content.title,
+        sub: card.content.sub,
+        defaultArt: card.content.defaultArt,
+        ...(card.content.defaultColour === undefined
+          ? {}
+          : { defaultColour: card.content.defaultColour }),
+        artwork,
+      };
+    }
+    for (const theme of await this.#manager.active<ThemeContent>("theme")) {
+      result.themes.push({
+        id: theme.manifest.id,
+        name: theme.manifest.name,
+        ...(theme.content.accent === undefined ? {} : { accent: theme.content.accent }),
+        tokens: theme.content.tokens ?? {},
+        dark: theme.content.dark ?? {},
+        light: theme.content.light ?? {},
+      });
+    }
+    return result;
+  }
+}

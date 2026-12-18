@@ -1,0 +1,19 @@
+# The image build reads only what is listed here; everything else stays out
+# of the build context — local checkouts' untracked data included.
+*
+!.dockerignore
+!Cargo.toml
+!Cargo.lock
+!crates/
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!packages/
+!apps/
+**/node_modules/
+**/dist/
+**/target/
+**/release/
+**/coverage/
+apps/desktop/src/renderer/src/assets/art/local/

@@ -1,0 +1,758 @@
+/* ---------- Automatic verification: one card per round, a folded row per check ---------- */
+.verify-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin: 6px 0;
+  min-width: 0;
+}
+.task-result {
+  padding: 8px 10px;
+}
+.task-result .head {
+  padding: 0;
+  border-bottom: 0;
+}
+.task-result .verify-card:last-child {
+  margin-bottom: 0;
+}
+.result-unverified {
+  display: block;
+  margin: 4px 0 0;
+}
+.verify-card.passed {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.verify-card.failed,
+.verify-card.blocked {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}
+.verify-row summary {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  cursor: pointer;
+  min-width: 0;
+}
+.verify-row summary code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.verify-row[data-status="failed"] summary .sub,
+.verify-row[data-status="timeout"] summary .sub,
+.verify-row[data-status="blocked"] summary .sub {
+  color: var(--danger);
+}
+.verify-row .tool-out {
+  max-height: 320px;
+  overflow: auto;
+}
+.pill.verify-toggle {
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+.pill.verify-toggle.on {
+  color: var(--ok);
+}
+
+/* Review line comments (ADR 0062): line numbers you can click, and the lines already commented. */
+.diff.numbered button.no.pick {
+  border: 0;
+  background: none;
+  padding: 0 8px 0 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: right;
+}
+.diff.numbered button.no.pick:hover {
+  color: var(--accent, #3554d1);
+  text-decoration: underline;
+}
+.diff.numbered .commented {
+  box-shadow: inset 3px 0 0 var(--accent, #3554d1);
+}
+.review-comment-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+}
+.review-comment-edit textarea {
+  min-height: 56px;
+  font: inherit;
+}
+.review-comment-edit .row {
+  display: flex;
+  gap: 8px;
+}
+.review-comments {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 12px;
+}
+.review-comment-hint {
+  margin: 0 0 8px;
+}
+
+.runner-tasks .list {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.card h5 .link-btn {
+  margin: 0 0 0 auto;
+  padding: 0;
+}
+.runner-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.runner-task-main {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.runner-task-main b {
+  color: var(--text);
+  font-weight: 500;
+}
+.runner-task .btn {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.error-text {
+  color: var(--danger);
+}
+
+/* The insights page: usage over time, from the ledger. */
+.insights .sub {
+  margin: 4px 0 14px;
+}
+.insight-ranges {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.insight-empty {
+  min-height: 0;
+  color: var(--muted);
+}
+.insight-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Six across only once each card is wider than ~170px; between that and 3-up
+   the figures and meta lines get cramped into clipping. */
+@container (min-width: 1140px) {
+  .insight-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container (max-width: 430px) {
+  .insight-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* The figure's line box stays a fixed height however far Fit shrank the font,
+   so the meta line under it sits level across the row of cards. */
+.insight-stats .big {
+  overflow: hidden;
+  height: 36px;
+  display: flex;
+  align-items: flex-end;
+}
+.insight-stats .card {
+  min-height: 0;
+  box-shadow: var(--shadow-card);
+}
+.insight-stats .card h5 {
+  font-weight: 600;
+}
+.insight-stats .big {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+.insight-charts .card,
+.insights .card {
+  box-shadow: var(--shadow-card);
+}
+.insight-ranges.range-tabs,
+.insight-ranges {
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--tile);
+  border: 1px solid var(--line);
+  gap: 2px;
+}
+.insight-ranges button {
+  height: 26px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+.insight-ranges button[aria-selected="true"],
+.insight-ranges button[aria-pressed="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.insight-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.insight-charts:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.insight-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.insight-tables-side {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+@container (max-width: 900px) {
+  .insight-charts,
+  .insight-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.insight-wide {
+  min-height: 0;
+}
+.insight-legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.insight-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-left: 4px;
+}
+.insight-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-evenly;
+  gap: 2px;
+  height: 120px;
+  margin-top: 12px;
+}
+.insight-bar {
+  flex: 1;
+  /* A few days of data must not fatten into a slab: the bar never outgrows a column's width. */
+  max-width: 48px;
+  min-width: 2px;
+  height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.insight-bar i {
+  display: block;
+  min-height: 0;
+}
+.insight-bar i:first-child {
+  border-radius: 2px 2px 0 0;
+}
+.insight-bar:hover {
+  background: var(--accent-soft);
+}
+/* Drawn tooltip, not a native title: the title box sometimes comes up empty.
+   Every slot, zero-filled ones included, reads out its own numbers. */
+.insight-tip {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translate(-50%, -4px);
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+.insight-bar:hover .insight-tip {
+  display: block;
+}
+.insight-bar:first-child .insight-tip {
+  left: 0;
+  transform: translateY(-4px);
+}
+.insight-bar:last-child .insight-tip {
+  left: auto;
+  right: 0;
+  transform: translateY(-4px);
+}
+.insight-axis {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--faint);
+  margin-top: 4px;
+}
+/* A label slot mirrors a bar: same sizing, text centered under its bar. */
+.insight-axis span {
+  flex: 1;
+  max-width: 48px;
+  min-width: 2px;
+  text-align: center;
+  white-space: nowrap;
+}
+/* Hourly labels ("12/7 17时") are long: the axis clips at the row's edges rather
+   than widening the card, and the end labels hug their edges so they stay
+   readable under their bars. */
+.insight-axis.hourly {
+  overflow: hidden;
+}
+.insight-axis.hourly span {
+  min-width: 0;
+}
+.insight-axis.hourly span:first-child {
+  text-align: left;
+}
+.insight-axis.hourly span:last-child {
+  text-align: right;
+  /* Overflow follows direction, not alignment: an ltr span lets a wider label
+     paint past the right edge where the clip takes it; rtl sends it inward. */
+  direction: rtl;
+}
+.insight-stack {
+  display: flex;
+  height: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--line);
+  margin: 12px 0;
+}
+.insight-parts {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.insight-parts div {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto 40px;
+  align-items: center;
+  gap: 8px;
+}
+.insight-parts i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.insight-parts b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.insight-parts small {
+  color: var(--faint);
+  text-align: right;
+}
+/* First open reads the whole ledger and may wait on the project's core: a spinner says it is working, not stuck. */
+.insight-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.insight-loading i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent-fg);
+  animation: insight-spin 0.8s linear infinite;
+}
+@keyframes insight-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+/* The weeks share the card's width, so the calendar grows and shrinks with it
+   — up to a size where a day still reads as a cell, not a tile. */
+.insight-calendar {
+  display: grid;
+  grid-template-rows: repeat(7, auto);
+  grid-template-columns: repeat(var(--weeks, 17), minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: clamp(2px, 0.5cqw, 5px);
+  margin-top: 12px;
+  width: 100%;
+  max-width: calc(var(--weeks, 17) * 34px);
+}
+.insight-wide {
+  container-type: inline-size;
+}
+.insight-cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--line);
+}
+.insight-legend .insight-cell {
+  aspect-ratio: auto;
+}
+/* Days the shown range does not count stay for context, washed out. */
+.insight-cell.outside {
+  opacity: 0.3;
+}
+
+.insight-cell.blank {
+  background: none;
+}
+.insight-cell[data-level="1"] {
+  background: color-mix(in srgb, var(--accent) 25%, var(--line));
+}
+.insight-cell[data-level="2"] {
+  background: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.insight-cell[data-level="3"] {
+  background: color-mix(in srgb, var(--accent) 75%, var(--line));
+}
+.insight-cell[data-level="4"] {
+  background: var(--accent);
+}
+.insight-table {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  overflow-x: auto;
+}
+.insight-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.insight-table th,
+.insight-table td {
+  padding: 7px 12px;
+  text-align: left;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.insight-table th {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.insight-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+.insight-table .num {
+  text-align: right;
+}
+.insight-table .dim {
+  color: var(--faint);
+}
+
+/* The work panel's timed tasks. */
+/* The schedules page: a form to add a timed task, then every task grouped by where it runs. */
+.schedules .sub {
+  margin: 4px 0 14px;
+}
+.schedules .card {
+  min-height: 0;
+}
+.sched-new {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sched-new textarea,
+.sched-field input,
+.sched-field select {
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.sched-new textarea {
+  width: 100%;
+  resize: vertical;
+}
+.sched-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.sched-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--faint);
+}
+.sched-field.grow {
+  flex: 1 1 160px;
+}
+.sched-field input[type="number"] {
+  width: 72px;
+}
+.sched-project {
+  max-width: 220px;
+}
+.sched-fixed {
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--text);
+}
+.sched-cron {
+  width: 100%;
+  font-family: var(--mono);
+}
+.sched-add {
+  margin-left: auto;
+}
+.schedules .sched-note {
+  margin: 0;
+}
+.schedules .sched-error {
+  margin: 0;
+  color: var(--danger);
+}
+.sched-empty {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  color: var(--muted);
+}
+.sched-group {
+  margin-top: 18px;
+  display: grid;
+  gap: 8px;
+}
+.sched-group h6 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.sched-count {
+  font-weight: 400;
+  color: var(--faint);
+}
+.sched-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+}
+.sched-item.paused .sched-main {
+  opacity: 0.55;
+}
+.sched-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.sched-prompt {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.sched-meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sched-cadence {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+}
+.sched-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* On or paused at a glance: a switch, not a word to read. */
+.sched-switch {
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.sched-switch i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s;
+}
+.sched-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.sched-switch[aria-checked="true"] i {
+  transform: translateX(14px);
+}
+@media (max-width: 720px) {
+  .sched-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sched-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* The work panel's file tree. */
+.panel .file-filter {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.panel .folder-row {
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.panel .folder-row:hover,
+.panel .file-row:hover {
+  background: var(--accent-soft);
+}
+.panel .folder-in {
+  margin-left: 14px;
+  border-left: 1px solid var(--line);
+}
+.panel .file-row .link-btn {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+}
+.panel .file-row .icon-btn {
+  visibility: hidden;
+}
+.panel .file-row:hover .icon-btn,
+.panel .file-row:focus-within .icon-btn {
+  visibility: visible;
+}
+.panel .folder-row,
+.panel .file-row {
+  border: none;
+  background: none;
+  border-radius: var(--radius-s);
+  padding: 3px 6px;
+  gap: 6px;
+}
+
+/* The home card and the box under it read as one piece: say what to do, right where the card is. */
+.home-stage.joined > .hero,
+.home-stage.joined > .intro {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  margin-bottom: 0;
+}
+.home-stage.joined > .home-prompt {
+  margin-top: 0;
+  border-radius: 0 0 var(--radius-l) var(--radius-l);
+}
+.home-stage.joined > .hero-editor {
+  margin-top: 0;
+  border-radius: 0;
+}
+/* One filled button a view: a row of cards each asking to be installed is tinted, not solid. */
+.ext-card .btn.primary {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-fg);
+}
+.ext-card .btn.primary:hover {
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
+  filter: none;
+}
+/* A language server that is not installed takes two lines until its command is wanted. */
+.card.lsp.compact label.wide {
+  display: none;
+}
+.lsp-custom {
+  margin-top: 0;
+  justify-self: start;
+}
+/* The session heading's actions say what they are; sized to their words, which
+   needs one more class of weight than the icon-only default. */
+.project-sessions h6.with-action .icon-btn {
+  width: auto;
+  height: 22px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

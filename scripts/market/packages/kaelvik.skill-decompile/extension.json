@@ -1,0 +1,12 @@
+{
+  "id": "kaelvik.skill-decompile",
+  "name": "二进制分析",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "教 Agent 分析 PE 二进制：PE 骨架、.NET 元数据、反汇编，用于自有或获授权资产的审计摸底。",
+  "author": { "name": "Kaelvik" },
+  "license": "MIT",
+  "engines": { "kaelvik": ">=0.0.0" },
+  "permissions": ["agent.skill"],
+  "entry": "SKILL.md"
+}

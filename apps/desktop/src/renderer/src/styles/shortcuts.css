@@ -1,0 +1,23 @@
+/* ---------- Shortcut list ---------- */
+.card.keys {
+  display: grid;
+  gap: 8px;
+}
+.key-row {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.key-row kbd {
+  white-space: nowrap;
+}
+kbd {
+  font: 12px var(--mono, ui-monospace, monospace);
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  justify-self: start;
+}

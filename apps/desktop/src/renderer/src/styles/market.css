@@ -1,0 +1,252 @@
+/* ---------- Extension market ---------- */
+.market .end {
+  margin-left: auto;
+}
+.market-banner {
+  margin-top: 14px;
+  padding: 9px 14px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+.market-banner.ok {
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+  color: var(--ok);
+}
+.market-banner.warn {
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--line));
+  color: var(--warn);
+}
+.market-banner.deny {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  color: var(--danger);
+}
+.market-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 18px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.market-tabs button {
+  height: 34px;
+  padding: 0 14px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.market-tabs button[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.market-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.market-search,
+.market-add input {
+  height: 32px;
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  outline: 0;
+}
+.market-search:focus,
+.market-add input:focus {
+  border-color: var(--accent);
+}
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.ext-card {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+  min-height: 150px;
+}
+.ext-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.ext-open {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  text-align: left;
+  white-space: normal;
+  min-width: 0;
+}
+.ext-open b {
+  font-size: 14px;
+}
+.ext-text {
+  font-size: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ext-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ext-actions .end {
+  flex: 1;
+}
+.tag:not(.ok, .ask, .deny) {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.market-detail {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.market-detail h2 {
+  font-size: 18px;
+}
+.market-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  font-size: 12px;
+}
+.market-facts dt {
+  color: var(--faint);
+}
+.market-facts dd {
+  margin: 0;
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market-list {
+  min-height: 0;
+}
+.market-list .ext-row {
+  flex-wrap: wrap;
+}
+.market-list .ext-row:last-of-type {
+  border-bottom: 0;
+}
+.market-source-info {
+  min-width: 0;
+  flex: 1 1 250px;
+}
+.market-source-info code,
+.market-trust code,
+.market-signature {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  margin-top: 4px;
+  color: var(--muted);
+  user-select: text;
+}
+.market-add,
+.market-add fieldset,
+.market-trust {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.market-add,
+.market-trust {
+  margin-top: 16px;
+}
+.market-add legend {
+  font-weight: 600;
+  padding: 0 0 10px;
+}
+.market-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.market-fields label {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 160px;
+  gap: 5px;
+  font-size: 12px;
+}
+.market-fields label:nth-child(2) {
+  flex: 2 1 260px;
+}
+.market-fields input {
+  width: 100%;
+}
+.market-detail .row,
+.market-add .row,
+.market-trust .row {
+  flex-wrap: wrap;
+}
+.market-trust {
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+.market-trust .row {
+  justify-content: flex-end;
+}
+.market-trust .market-fingerprint {
+  color: var(--text);
+  font-weight: 600;
+}
+.market-empty {
+  margin-top: 24px;
+  text-align: center;
+}
+.link-btn {
+  margin-top: 8px;
+  color: var(--accent-fg);
+  font-size: 12px;
+}
+
+/* What an empty conversation says before the first message. */
+.empty-hint {
+  display: grid;
+  gap: 6px;
+  max-width: 1080px;
+  margin: 24px auto 0;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-hint p {
+  margin: 0;
+}
+
+/* A remark on how a message went out, under its text. */
+.msg.user .note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--warn, var(--muted));
+  white-space: pre-wrap;
+}
+.ext-reason {
+  flex: 1 1 100%;
+  order: 1;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

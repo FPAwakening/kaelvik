@@ -1,0 +1,271 @@
+[
+  {
+    "q": "where conversations are encrypted and appended to disk",
+    "expect": ["crates/core/src/store.rs"],
+    "set": "en"
+  },
+  {
+    "q": "proxy that limits which hosts commands can connect to",
+    "expect": ["crates/core/src/netproxy.rs"],
+    "set": "en"
+  },
+  {
+    "q": "scan commits for leaked credentials before pushing",
+    "expect": ["crates/core/src/secrets.rs", "crates/core/src/submit.rs"],
+    "set": "en"
+  },
+  {
+    "q": "verify the signature of the policy bundle",
+    "expect": ["crates/core/src/bundle.rs", "apps/server/src/signing.ts"],
+    "set": "en"
+  },
+  {
+    "q": "relay chat completions to the organization's model and count token usage",
+    "expect": ["apps/server/src/llm.controller.ts", "apps/server/src/llm.service.ts"],
+    "set": "en"
+  },
+  {
+    "q": "restricted project may only be served by internal models",
+    "expect": [
+      "apps/server/src/models.service.ts",
+      "apps/server/src/llm.service.ts",
+      "apps/server/src/llm.controller.ts"
+    ],
+    "set": "en"
+  },
+  {
+    "q": "verify Feishu approval card callback",
+    "expect": ["apps/server/src/feishu.service.ts"],
+    "set": "en"
+  },
+  {
+    "q": "DingTalk callback HMAC signature and timestamp freshness",
+    "expect": ["apps/server/src/dingtalk-signing.ts", "apps/server/src/dingtalk.service.ts"],
+    "set": "en"
+  },
+  {
+    "q": "decrypt WeCom callback messages",
+    "expect": ["apps/server/src/wecom-crypto.ts", "apps/server/src/wecom.service.ts"],
+    "set": "en"
+  },
+  {
+    "q": "hand an investigation to a read-only helper agent",
+    "expect": ["packages/agent-runtime/src/subagent.ts"],
+    "set": "en"
+  },
+  {
+    "q": "run the person's own commands before and after a tool call",
+    "expect": ["packages/agent-runtime/src/hooks.ts"],
+    "set": "en"
+  },
+  {
+    "q": "launch a separate Chrome with remote debugging for the agent",
+    "expect": ["packages/agent-runtime/src/browser.ts"],
+    "set": "en"
+  },
+  {
+    "q": "summarize older messages when the context window fills up",
+    "expect": ["packages/engine/src/context.ts"],
+    "set": "en"
+  },
+  {
+    "q": "retry model requests after rate limiting",
+    "expect": [
+      "packages/engine/src/openai-compatible.ts",
+      "packages/engine/src/errors.ts",
+      "packages/engine/src/loop.ts",
+      "packages/engine/src/anthropic.ts"
+    ],
+    "set": "en"
+  },
+  {
+    "q": "desktop checks the offline update feed and installs on quit",
+    "expect": ["apps/desktop/src/main/updates.ts", "apps/server/src/updates.ts"],
+    "set": "en"
+  },
+  {
+    "q": "signed extension manifest with per-file hashes",
+    "expect": [
+      "packages/extensions/src/signing.ts",
+      "packages/extensions/src/manifest.ts",
+      "packages/extensions/src/manager.ts"
+    ],
+    "set": "en"
+  },
+  {
+    "q": "network namespace sandbox with seccomp filter on Linux",
+    "expect": ["crates/core/src/linux.rs"],
+    "set": "en"
+  },
+  {
+    "q": "Windows process container for confining commands",
+    "expect": ["crates/core/src/mxc.rs"],
+    "set": "en"
+  },
+  {
+    "q": "decode command output that is not UTF-8",
+    "expect": ["crates/core/src/shell.rs", "crates/core/src/text.rs"],
+    "set": "en"
+  },
+  {
+    "q": "command line sign in through the device flow",
+    "expect": ["apps/cli/src/org.ts"],
+    "set": "en"
+  },
+  {
+    "q": "decide whether one more account may become active",
+    "expect": ["apps/server/src/admission.ts"],
+    "set": "en"
+  },
+  {
+    "q": "unattended agent tasks run by the control plane",
+    "expect": ["apps/server/src/runner.service.ts", "apps/server/src/runner.controller.ts"],
+    "set": "en"
+  },
+  {
+    "q": "load server plugins at start-up",
+    "expect": ["apps/server/src/plugins.ts"],
+    "set": "en"
+  },
+  {
+    "q": "upload recorded session frames to the control plane",
+    "expect": ["packages/agent-runtime/src/replay-upload.ts", "apps/server/src/replay.service.ts"],
+    "set": "en"
+  },
+  {
+    "q": "search the web through SearXNG",
+    "expect": ["packages/agent-runtime/src/search.ts"],
+    "set": "en"
+  },
+  {
+    "q": "undo file changes by restoring a snapshot",
+    "expect": [
+      "crates/core/src/edit.rs",
+      "crates/core/src/server.rs",
+      "crates/core/src/tools.rs",
+      "crates/core/src/watch.rs"
+    ],
+    "set": "en"
+  },
+  {
+    "q": "会话记录加密存储",
+    "expect": ["crates/core/src/store.rs", "docs/adr/0005-session-storage.md"],
+    "set": "zh"
+  },
+  {
+    "q": "飞书审批卡片回调",
+    "expect": [
+      "apps/server/src/feishu.service.ts",
+      "docs/adr/0014-feishu-interactive-approvals.md"
+    ],
+    "set": "zh"
+  },
+  {
+    "q": "涉密项目只能用内网模型",
+    "expect": [
+      "apps/server/src/llm.controller.ts",
+      "apps/server/src/models.service.ts",
+      "apps/server/src/llm.service.ts",
+      "apps/desktop/src/main/index.ts",
+      "apps/cli/src/index.ts"
+    ],
+    "set": "zh"
+  },
+  {
+    "q": "离线更新",
+    "expect": ["apps/desktop/src/main/updates.ts", "apps/server/src/updates.ts"],
+    "set": "zh"
+  },
+  {
+    "q": "rebuildIndexChunked",
+    "expect": ["packages/agent-runtime/src/repo-index.ts"],
+    "set": "identifier"
+  },
+  {
+    "q": "PolicySync",
+    "expect": ["apps/desktop/src/main/policy-sync.ts"],
+    "set": "identifier"
+  },
+  {
+    "q": "conversationKey",
+    "expect": ["apps/desktop/src/main/index.ts", "apps/cli/src/org.ts"],
+    "set": "identifier"
+  },
+  {
+    "q": "keep secrets out of what gets pushed",
+    "expect": ["crates/core/src/secrets.rs", "crates/core/src/submit.rs"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "stop the agent from talking to arbitrary servers",
+    "expect": ["crates/core/src/netproxy.rs", "crates/core/src/linux.rs", "crates/core/src/mxc.rs"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "shrink the transcript so it fits the model",
+    "expect": ["packages/engine/src/context.ts"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "back off when the provider says too many requests",
+    "expect": [
+      "packages/engine/src/openai-compatible.ts",
+      "packages/engine/src/errors.ts",
+      "packages/engine/src/loop.ts",
+      "packages/engine/src/anthropic.ts"
+    ],
+    "set": "paraphrase"
+  },
+  {
+    "q": "give the agent its own browser profile so it cannot see my tabs",
+    "expect": ["packages/agent-runtime/src/browser.ts"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "output from Windows programs that is not unicode",
+    "expect": ["crates/core/src/shell.rs", "crates/core/src/text.rs"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "make some folders invisible to the agent",
+    "expect": [
+      "crates/core/src/rules.rs",
+      "crates/core/src/policy.rs",
+      "crates/core/src/search.rs"
+    ],
+    "set": "paraphrase"
+  },
+  {
+    "q": "write down a durable fact for later conversations in this project",
+    "expect": ["packages/agent-runtime/src/memory.ts"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "render the assistant's markdown reply in the interface",
+    "expect": ["apps/desktop/src/renderer/src/markdown.tsx"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "let an extension refuse adding another active member",
+    "expect": ["apps/server/src/admission.ts"],
+    "set": "paraphrase"
+  },
+  {
+    "q": "bind the signed-in desktop to a hardware key pair",
+    "expect": [
+      "apps/desktop/src/main/device.ts",
+      "packages/agent-runtime/src/device-identity.ts",
+      "apps/server/src/auth.service.ts"
+    ],
+    "set": "paraphrase"
+  },
+  {
+    "q": "chat command that starts a background job on the server",
+    "expect": [
+      "apps/server/src/im-command.ts",
+      "apps/server/src/feishu.service.ts",
+      "apps/server/src/runner.service.ts"
+    ],
+    "set": "paraphrase"
+  }
+]

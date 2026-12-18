@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kaelvik.dev/schemas/core-protocol.v1.json",
+  "title": "Kaelvik core JSON-RPC protocol",
+  "description": "Wire contract between a TypeScript host and the Rust security core. The first version freezes the envelope, method catalogue, error classification and tool-call result branches; domain payload shapes are tightened as server handlers are split.",
+  "$defs": {
+    "JsonValue": {
+      "description": "Any JSON value. Used where the protocol deliberately carries opaque JSON rather than weakening the contract with a false shape."
+    },
+    "JsonRpcVersion": {
+      "type": "string",
+      "enum": ["2.0"]
+    },
+    "CoreMethod": {
+      "type": "string",
+      "enum": [
+        "actor.set",
+        "agent.set",
+        "approval.record",
+        "content.untrusted",
+        "extension.record",
+        "git.configure",
+        "index.files",
+        "index.read",
+        "jobs.list",
+        "jobs.output",
+        "jobs.stop",
+        "lsp.configure",
+        "lsp.status",
+        "mcp.record",
+        "mcp.start",
+        "mcp.stop",
+        "mcp.write",
+        "mode.ask_writes",
+        "mode.set",
+        "network.allow",
+        "network.browser",
+        "network.check",
+        "network.proxy",
+        "network.record",
+        "paths.reads",
+        "policy.get",
+        "policy.load",
+        "protected.preview",
+        "review.rollback",
+        "rules.explain",
+        "rules.get",
+        "rules.set",
+        "session.record",
+        "sessions.append",
+        "sessions.list",
+        "sessions.read",
+        "sessions.remove",
+        "sessions.tail",
+        "sessions.unlock",
+        "subagent.record",
+        "submission.defer",
+        "submit.context",
+        "tools.approve",
+        "tools.cancel",
+        "tools.host",
+        "tools.invoke",
+        "tools.list",
+        "tools.reject",
+        "tools.resume",
+        "verify.record"
+      ]
+    },
+    "CoreNotificationMethod": {
+      "type": "string",
+      "enum": ["mcp.exit", "mcp.output"]
+    },
+    "CoreErrorCode": {
+      "type": "string",
+      "enum": [
+        "invalid_args",
+        "unknown_method",
+        "not_found",
+        "locked",
+        "unavailable",
+        "invalid_rules",
+        "policy_rejected",
+        "network_unavailable",
+        "submission_blocked",
+        "storage",
+        "io",
+        "execution"
+      ]
+    },
+    "CoreRpcRequest": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "method"],
+      "properties": {
+        "jsonrpc": { "$ref": "#/$defs/JsonRpcVersion" },
+        "id": { "$ref": "#/$defs/JsonValue" },
+        "method": { "$ref": "#/$defs/CoreMethod" },
+        "params": { "$ref": "#/$defs/JsonValue" }
+      }
+    },
+    "CoreRpcSuccessResponse": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "#/$defs/JsonRpcVersion" },
+        "id": { "$ref": "#/$defs/JsonValue" },
+        "result": { "$ref": "#/$defs/JsonValue" }
+      }
+    },
+    "CoreRpcErrorData": {
+      "type": "object",
+      "required": ["coreError"],
+      "properties": {
+        "coreError": { "$ref": "#/$defs/CoreErrorCode" }
+      }
+    },
+    "CoreRpcError": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "integer" },
+        "message": { "type": "string" },
+        "data": { "$ref": "#/$defs/CoreRpcErrorData" }
+      }
+    },
+    "CoreRpcErrorResponse": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "error"],
+      "properties": {
+        "jsonrpc": { "$ref": "#/$defs/JsonRpcVersion" },
+        "id": { "$ref": "#/$defs/JsonValue" },
+        "error": { "$ref": "#/$defs/CoreRpcError" }
+      }
+    },
+    "CoreRpcResponse": {
+      "oneOf": [
+        { "$ref": "#/$defs/CoreRpcSuccessResponse" },
+        { "$ref": "#/$defs/CoreRpcErrorResponse" }
+      ]
+    },
+    "CoreNetworkState": {
+      "type": "string",
+      "enum": ["open", "enforced", "advisory"]
+    },
+    "CorePermissionEffect": {
+      "type": "string",
+      "enum": ["allow", "ask", "deny"]
+    },
+    "CorePermissionKind": {
+      "type": "string",
+      "enum": ["tool", "command", "path", "mcp"]
+    },
+    "CorePermissionLayer": {
+      "type": "string",
+      "enum": ["org", "project", "user"]
+    },
+    "CorePermissionRule": {
+      "type": "object",
+      "required": ["effect", "kind", "pattern"],
+      "properties": {
+        "effect": { "$ref": "#/$defs/CorePermissionEffect" },
+        "kind": { "$ref": "#/$defs/CorePermissionKind" },
+        "pattern": { "type": "string" },
+        "note": { "type": "string" },
+        "layer": { "$ref": "#/$defs/CorePermissionLayer" }
+      }
+    },
+    "CoreSuggestedPermissionRule": {
+      "type": "object",
+      "required": ["effect", "kind", "pattern"],
+      "properties": {
+        "effect": { "$ref": "#/$defs/CorePermissionEffect" },
+        "kind": { "$ref": "#/$defs/CorePermissionKind" },
+        "pattern": { "type": "string" }
+      }
+    },
+    "CoreToolPreviewFile": {
+      "type": "object",
+      "required": ["path", "diff", "added", "removed"],
+      "properties": {
+        "path": { "type": "string" },
+        "diff": { "type": "string" },
+        "added": { "type": "integer" },
+        "removed": { "type": "integer" }
+      }
+    },
+    "CoreToolPreviewDiff": {
+      "type": "object",
+      "required": ["diff", "added", "removed"],
+      "properties": {
+        "diff": { "type": "string" },
+        "added": { "type": "integer" },
+        "removed": { "type": "integer" },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CoreToolPreviewFile" }
+        }
+      }
+    },
+    "CoreToolPreviewError": {
+      "type": "object",
+      "required": ["error"],
+      "properties": {
+        "error": { "type": "string" }
+      }
+    },
+    "CoreToolPreview": {
+      "oneOf": [
+        { "$ref": "#/$defs/CoreToolPreviewDiff" },
+        { "$ref": "#/$defs/CoreToolPreviewError" }
+      ]
+    },
+    "CoreSubmission": {
+      "type": "object",
+      "required": ["repo", "branch", "base", "title", "body"],
+      "properties": {
+        "repo": { "type": "string" },
+        "branch": { "type": "string" },
+        "base": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "commit": { "type": "string" }
+      }
+    },
+    "CoreToolFileChangeKind": {
+      "type": "string",
+      "enum": ["added", "modified", "deleted"]
+    },
+    "CoreToolFileChange": {
+      "type": "object",
+      "required": ["path", "kind"],
+      "properties": {
+        "path": { "type": "string" },
+        "kind": { "$ref": "#/$defs/CoreToolFileChangeKind" }
+      }
+    },
+    "CoreToolReview": {
+      "type": "object",
+      "required": ["snapshot", "path", "created", "added", "removed", "diff"],
+      "properties": {
+        "snapshot": { "type": "string" },
+        "path": { "type": "string" },
+        "created": { "type": "boolean" },
+        "added": { "type": "integer" },
+        "removed": { "type": "integer" },
+        "diff": { "type": "string" }
+      }
+    },
+    "CoreToolCompletedStatus": {
+      "type": "string",
+      "enum": ["completed"]
+    },
+    "CoreToolApprovalRequiredStatus": {
+      "type": "string",
+      "enum": ["approval_required"]
+    },
+    "CoreShellKind": {
+      "type": "string",
+      "enum": ["cmd", "pwsh", "sh"]
+    },
+    "CoreToolCredentialRequiredStatus": {
+      "type": "string",
+      "enum": ["credential_required"]
+    },
+    "CoreToolImage": {
+      "type": "object",
+      "required": ["mediaType", "data"],
+      "properties": {
+        "mediaType": { "type": "string" },
+        "data": { "type": "string" }
+      }
+    },
+    "CoreToolCompleted": {
+      "type": "object",
+      "required": ["status", "content", "isError"],
+      "properties": {
+        "status": { "$ref": "#/$defs/CoreToolCompletedStatus" },
+        "content": { "type": "string" },
+        "isError": { "type": "boolean" },
+        "images": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CoreToolImage" }
+        },
+        "review": { "$ref": "#/$defs/CoreToolReview" },
+        "reviews": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CoreToolReview" }
+        },
+        "changed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CoreToolFileChange" }
+        },
+        "violation": { "type": "boolean" },
+        "submitted": { "$ref": "#/$defs/CoreSubmission" }
+      }
+    },
+    "CoreToolApprovalRequired": {
+      "type": "object",
+      "required": ["status", "ticket", "tool", "target", "reason", "confined", "network"],
+      "properties": {
+        "status": { "$ref": "#/$defs/CoreToolApprovalRequiredStatus" },
+        "ticket": { "type": "string" },
+        "tool": { "type": "string" },
+        "target": { "type": "string" },
+        "shell": { "$ref": "#/$defs/CoreShellKind" },
+        "reason": { "type": "string" },
+        "confined": { "type": "boolean" },
+        "network": { "$ref": "#/$defs/CoreNetworkState" },
+        "checks": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "submission": { "$ref": "#/$defs/CoreSubmissionPin" },
+        "preview": { "$ref": "#/$defs/CoreToolPreview" },
+        "forced": { "type": "boolean" },
+        "untrusted": {
+          "type": "string",
+          "description": "Names the outside source whose fresh content downgraded this call to an ask (FR-SE-03); the person must answer it themselves."
+        },
+        "preapproved": { "$ref": "#/$defs/CorePermissionRule" },
+        "suggestedRule": { "$ref": "#/$defs/CoreSuggestedPermissionRule" },
+        "language": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Choices offered by an ask_question call."
+        },
+        "questions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CoreAskQuestion" },
+          "description": "Every question an ask_question call asks at once."
+        }
+      }
+    },
+    "CoreSubmissionPin": {
+      "type": "object",
+      "required": ["repo", "branch", "base", "commit"],
+      "properties": {
+        "repo": { "type": "string" },
+        "branch": { "type": "string" },
+        "base": { "type": "string" },
+        "commit": { "type": "string" }
+      }
+    },
+    "CoreAskQuestion": {
+      "type": "object",
+      "required": ["question"],
+      "properties": {
+        "question": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "default": { "type": "string" }
+      }
+    },
+    "CoreToolCredentialRequired": {
+      "type": "object",
+      "required": ["status", "ticket", "repo", "branch"],
+      "properties": {
+        "status": { "$ref": "#/$defs/CoreToolCredentialRequiredStatus" },
+        "ticket": { "type": "string" },
+        "repo": { "type": "string" },
+        "branch": { "type": "string" }
+      }
+    },
+    "CoreToolReply": {
+      "oneOf": [
+        { "$ref": "#/$defs/CoreToolCompleted" },
+        { "$ref": "#/$defs/CoreToolApprovalRequired" },
+        { "$ref": "#/$defs/CoreToolCredentialRequired" }
+      ]
+    }
+  }
+}
