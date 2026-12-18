@@ -194,7 +194,10 @@ fn the_started_command_is_the_pinned_absolute_path() {
         program.chars().nth(1) == Some(':') || pinned[1..].starts_with('/'),
         "absolute: {pinned}"
     );
-    assert!(!pinned.contains("node\""), "not the bare name: {pinned}");
+    assert!(
+        !pinned.starts_with("\"node\""),
+        "not the bare name: {pinned}"
+    );
     assert!(pinned.ends_with("--version"), "arguments kept: {pinned}");
     let planted = root.join(if cfg!(windows) { "srv.cmd" } else { "srv" });
     std::fs::write(&planted, "").unwrap();

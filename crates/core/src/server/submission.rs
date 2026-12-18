@@ -543,13 +543,37 @@ fn stamp_provenance(
     if message.cancelled || !message.ok || message.output.contains("Kaelvik-Session:") {
         return;
     }
+    // Amending needs a committer identity, and the machine the agent runs on
+    // is not the person's workstation: there is no global git identity to
+    // fall back to. Re-stamping the commit under its own committer is the
+    // honest answer — the rewrite changes only the message.
+    let who = run_git(
+        &work.process,
+        "log -1 --format=%cn%n%ce",
+        &[],
+        cancel,
+        notes,
+    );
+    if who.cancelled || !who.ok {
+        return;
+    }
+    let Some((name, email)) = who.output.split_once('\n') else {
+        return;
+    };
+    if name.trim().is_empty() || email.trim().is_empty() {
+        return;
+    }
+    let identity = [
+        ("user.name".to_owned(), name.trim().to_owned()),
+        ("user.email".to_owned(), email.trim().to_owned()),
+    ];
     let mut amend = format!(
         "commit --amend --no-edit --trailer \"Kaelvik-Session: {session}\" --trailer \"AI-Generated: kaelvik\""
     );
     if !model.is_empty() {
         amend.push_str(&format!(" --trailer \"Kaelvik-Model: {model}\""));
     }
-    let stamped = run_git(&work.process, &amend, &[], cancel, notes);
+    let stamped = run_git(&work.process, &amend, &identity, cancel, notes);
     if stamped.cancelled {
         return;
     }
