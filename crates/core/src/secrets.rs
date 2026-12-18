@@ -260,7 +260,10 @@ mod tests {
             (
                 // Split so repository push protection does not mistake the
                 // fixture for a live key; the scanner sees the joined string.
-                concat!("const k = 'sk-abcdefghij", "klmnopqrstuvwxyz0123456789ABCD'"),
+                concat!(
+                    "const k = 'sk-abcdefghij",
+                    "klmnopqrstuvwxyz0123456789ABCD'"
+                ),
                 "API key",
             ),
             (
