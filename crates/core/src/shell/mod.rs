@@ -1715,23 +1715,48 @@ pub(crate) mod tests {
             }
             // A cancelled foreground command is interrupted in place: the
             // interpreter itself survives to answer the next command.
+            let marker = dir.path().join("probe-started.txt");
             let cancelling = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             let worker = {
                 let session = session.clone();
                 let cancel = cancelling.clone();
-                std::thread::spawn(move || {
-                    session.exec(
-                        "powershell -NoProfile -Command Start-Sleep -Seconds 30",
-                        Duration::from_secs(30),
-                        &cancel,
-                    )
-                })
+                let slow = slow_command(&marker);
+                std::thread::spawn(move || session.exec(&slow, Duration::from_secs(30), &cancel))
             };
-            std::thread::sleep(Duration::from_millis(1500));
+            if !foreground_started(&marker) {
+                return false;
+            }
             cancelling.store(true, std::sync::atomic::Ordering::Relaxed);
             let end = worker.join().unwrap();
             matches!(end, ExecEnd::Interrupted { .. }) && session.alive()
         })
+    }
+
+    /// A command that first leaves a marker file and then sleeps: the file is
+    /// the out-of-band proof that the foreground program is underway, so a
+    /// cancelling test never has to guess its start with a fixed sleep.
+    pub(crate) fn slow_command(marker: &std::path::Path) -> String {
+        #[cfg(windows)]
+        return format!(
+            "echo x>\"{}\" & powershell -NoProfile -Command Start-Sleep -Seconds 30",
+            marker.display()
+        );
+        #[cfg(not(windows))]
+        return format!("touch \"{}\" && sleep 30", marker.display());
+    }
+
+    /// Waits until the slow command's marker exists, plus a short margin for
+    /// the shell to have the sleep itself in the foreground.
+    pub(crate) fn foreground_started(marker: &std::path::Path) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < deadline {
+            if marker.exists() {
+                std::thread::sleep(Duration::from_millis(300));
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
     }
 
     /// Writes stay inside the workspace a command was started for even where
@@ -1745,14 +1770,24 @@ pub(crate) mod tests {
             let project = crate::testing::TempDir::new("boundary-probe-a");
             let elsewhere = crate::testing::TempDir::new("boundary-probe-b");
             let shared = home_probe("boundary-probe");
-            let target = shared.join("probe.txt");
-            let write = format!("echo x > \"{}\"", target.display());
+            let write = |name: &str| format!("echo x > \"{}\"", shared.join(name).display());
             link(project.path(), std::slice::from_ref(&shared));
-            let outcome = run(elsewhere.path(), &write, Duration::from_secs(30), None, &[]);
+            // The ordering is the capability: the owning workspace's write goes
+            // through (labelling the directory), and only then does a write
+            // started in another root have anything to be separated from.
+            let owned = run(project.path(), &write("owned.txt"), Duration::from_secs(30), None, &[]);
+            let outcome = run(
+                elsewhere.path(),
+                &write("probe.txt"),
+                Duration::from_secs(30),
+                None,
+                &[],
+            );
             link(project.path(), &[]);
-            let leaked = target.exists();
+            let kept_apart = !shared.join("probe.txt").exists();
+            let opened = shared.join("owned.txt").exists();
             let _ = std::fs::remove_dir_all(&shared);
-            outcome.is_ok() && !leaked
+            owned.is_ok() && outcome.is_ok() && opened && kept_apart
         })
     }
 
@@ -2397,16 +2432,17 @@ pub(crate) mod tests {
         let dir = TempDir::new("session-interrupt");
         let session = std::sync::Arc::new(Session::open(dir.path(), ShellKind::Cmd, None).unwrap());
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        #[cfg(windows)]
-        let slow = "powershell -NoProfile -Command Start-Sleep -Seconds 30";
-        #[cfg(not(windows))]
-        let slow = "sleep 30";
+        let marker = dir.path().join("started.txt");
+        let slow = slow_command(&marker);
         let worker = {
             let session = session.clone();
             let cancel = cancel.clone();
-            std::thread::spawn(move || session.exec(slow, Duration::from_secs(60), &cancel))
+            std::thread::spawn(move || session.exec(&slow, Duration::from_secs(60), &cancel))
         };
-        std::thread::sleep(Duration::from_millis(1500));
+        assert!(
+            foreground_started(&marker),
+            "the foreground command never started"
+        );
         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         match worker.join().unwrap() {
             ExecEnd::Interrupted { output } => {
@@ -2464,18 +2500,17 @@ pub(crate) mod tests {
         );
         assert!(session.probe(), "the conpty session did not answer");
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let marker = dir.path().join("started.txt");
+        let slow = slow_command(&marker);
         let worker = {
             let session = session.clone();
             let cancel = cancel.clone();
-            std::thread::spawn(move || {
-                session.exec(
-                    "powershell -NoProfile -Command Start-Sleep -Seconds 30",
-                    Duration::from_secs(60),
-                    &cancel,
-                )
-            })
+            std::thread::spawn(move || session.exec(&slow, Duration::from_secs(60), &cancel))
         };
-        std::thread::sleep(Duration::from_millis(1500));
+        assert!(
+            foreground_started(&marker),
+            "the foreground command never started"
+        );
         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         let end = worker.join().unwrap();
         let ExecEnd::Interrupted { output } = end else {
