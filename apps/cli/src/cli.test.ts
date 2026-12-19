@@ -665,7 +665,10 @@ describe("kaelvik on the command line", () => {
           const child = spawn(
             process.execPath,
             [resolve(__dirname, "..", "dist", "index.js"), "login", `http://127.0.0.1:${port}`],
-            { env: { ...process.env, KAELVIK_LANG: "zh-CN", ...env }, stdio: ["pipe", "pipe", "pipe"] },
+            {
+              env: { ...process.env, KAELVIK_LANG: "zh-CN", ...env },
+              stdio: ["pipe", "pipe", "pipe"],
+            },
           );
           let out = "";
           let err = "";
