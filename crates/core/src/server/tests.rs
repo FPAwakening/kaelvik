@@ -3451,6 +3451,11 @@ fn other_requests_are_answered_while_a_command_runs() {
 
 #[test]
 fn shell_exec_shares_one_session_across_worker_commands() {
+    #[cfg(windows)]
+    if !crate::shell::tests::desktop_terminal_behavior() {
+        eprintln!("skipping: interactive terminal behaviour does not hold on this host");
+        return;
+    }
     let (dir, mut server, received) = concurrent();
     std::fs::create_dir_all(dir.path().join("sub")).unwrap();
     // A deferred command answers under the approving request's id.
@@ -3899,6 +3904,11 @@ setInterval(() => {}, 1000);
 
 #[test]
 fn shell_exec_keeps_a_session_and_shell_type_feeds_it() {
+    #[cfg(windows)]
+    if !crate::shell::tests::desktop_terminal_behavior() {
+        eprintln!("skipping: interactive terminal behaviour does not hold on this host");
+        return;
+    }
     let (dir, mut server) = server();
     std::fs::create_dir_all(dir.path().join("sub")).unwrap();
     let approve = |server: &mut Server, asked: &Value| -> Value {

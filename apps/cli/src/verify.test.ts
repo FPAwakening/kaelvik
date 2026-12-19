@@ -65,6 +65,7 @@ function run(dir: string, args: string[], home: string) {
         env: {
           ...process.env,
           KAELVIK_HOME: home,
+          KAELVIK_LANG: "zh-CN",
           KAELVIK_MODEL_BASE_URL: `http://127.0.0.1:${port}/v1`,
           KAELVIK_MODEL_NAME: "fake",
           KAELVIK_MODEL_API_KEY: "none",
