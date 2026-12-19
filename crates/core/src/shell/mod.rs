@@ -2269,6 +2269,11 @@ pub(crate) mod tests {
 
     #[test]
     fn a_session_keeps_its_directory_and_variables_between_commands() {
+        #[cfg(windows)]
+        if !desktop_terminal_behavior() {
+            eprintln!("skipping: interactive terminal behaviour does not hold on this host");
+            return;
+        }
         let dir = TempDir::new("session-state");
         std::fs::create_dir_all(dir.path().join("sub")).unwrap();
         let session = Session::open(dir.path(), ShellKind::Cmd, None).unwrap();
