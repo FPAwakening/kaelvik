@@ -1775,7 +1775,13 @@ pub(crate) mod tests {
             // The ordering is the capability: the owning workspace's write goes
             // through (labelling the directory), and only then does a write
             // started in another root have anything to be separated from.
-            let owned = run(project.path(), &write("owned.txt"), Duration::from_secs(30), None, &[]);
+            let owned = run(
+                project.path(),
+                &write("owned.txt"),
+                Duration::from_secs(30),
+                None,
+                &[],
+            );
             let outcome = run(
                 elsewhere.path(),
                 &write("probe.txt"),
