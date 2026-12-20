@@ -33,7 +33,7 @@ AGPL-3.0, see [LICENSE](LICENSE).
 
 ## What runs today
 
-![A finished conversation with its change panel](assets/screenshots/conversation.svg)
+![A finished conversation with its change panel](assets/screenshots/features-en.svg)
 
 - A first-party agent engine (`packages/engine`): the conversation loop, model client and tool protocol.
 - The security core (`crates/core`): workspace path limits, encrypted session storage, an audit log, credential scanning before submit. macOS, Windows and Linux each confine commands, to different degrees; `network.state` and the confirmation card report what actually holds. See “Command confinement” below.
