@@ -13,7 +13,7 @@ Kaelvik 是一个私有化部署的 Agent 桌面平台：开发者在桌面端�
 
 [English](README.md)
 
-![Kaelvik 执行命令前先向你确认](assets/screenshots/hero.jpg)
+![Kaelvik 执行命令前先向你确认](assets/screenshots/hero.svg)
 
 ## 文档
 
@@ -33,7 +33,7 @@ AGPL-3.0，见 [LICENSE](LICENSE)。
 
 ## 当前可以运行的部分
 
-![会话完成与改动面板](assets/screenshots/conversation.jpg)
+![会话完成与改动面板](assets/screenshots/conversation.svg)
 
 - 自研 Agent 引擎（`packages/engine`）：对话循环、模型客户端与工具协议。
 - 安全核心（`crates/core`）：工作区路径限制、加密会话存储、审计日志、提交前凭证扫描；macOS、Windows、Linux 都有命令隔离，能力按平台不同，由 `network.state` 和确认卡片如实报告，见下方「命令沙箱」。
