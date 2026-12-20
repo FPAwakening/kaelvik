@@ -13,7 +13,7 @@ Kaelvik 是一个私有化部署的 Agent 桌面平台：开发者在桌面端�
 
 [English](README.md)
 
-![Kaelvik 执行命令前先向你确认](assets/screenshots/hero.svg)
+![Kaelvik 执行命令前先向你确认](assets/screenshots/poster-zh.svg)
 
 ## 文档
 

@@ -13,7 +13,7 @@ Kaelvik is a privately deployed agent desktop: people use the agent for coding a
 
 [中文](README.zh-CN.md)
 
-![Kaelvik asking before it runs a command](assets/screenshots/hero.svg)
+![Kaelvik asking before it runs a command](assets/screenshots/poster-en.svg)
 
 ## Documents
 
