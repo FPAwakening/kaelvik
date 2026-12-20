@@ -28,6 +28,9 @@ run("cargo", ["build", "--release", "-p", "kaelvik-core"], root);
 // with `electronDist` pointing at a dist that does not exist yet.
 run("node", ["-e", "require('electron')"], desktop);
 run("pnpm", ["build"], root);
+// Actions passes an unset secret as "". On macOS electron-builder resolves
+// that empty CSC_LINK to the app directory and tries to import it as a certificate.
+if (process.env.CSC_LINK === "") delete process.env.CSC_LINK;
 // `--publish never`: an installer is made, nothing is uploaded anywhere.
 run(
   "pnpm",
