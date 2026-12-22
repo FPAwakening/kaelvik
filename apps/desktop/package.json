@@ -72,6 +72,9 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true
     },
+    "portable": {
+      "useZip": true
+    },
     "mac": {
       "target": [
         "dmg"
