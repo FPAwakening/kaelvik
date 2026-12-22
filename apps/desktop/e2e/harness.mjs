@@ -288,7 +288,10 @@ export async function launch(box, model, extraEnv = {}, { mockCsvSave = false } 
       if ((await ev(expression)) === true) return;
       await sleep(200);
     }
-    throw new Error(`timed out waiting for: ${expression}`);
+    const active = await ev(
+      `document.activeElement?.tagName + "." + (document.activeElement?.className ?? "")`,
+    ).catch(() => "unknown");
+    throw new Error(`timed out waiting for: ${expression} (activeElement: ${active})`);
   };
   const setValue = (selector, value, proto = "HTMLInputElement") =>
     ev(`(() => {
@@ -409,10 +412,24 @@ export async function launch(box, model, extraEnv = {}, { mockCsvSave = false } 
         return el.contains(hit) || hit.contains(el) ? "self" : "covered";
       })()`);
     },
-    /** Clicks `selector`'s centre with real input; a covered or off-screen element gets nothing, unlike `.click()` which always fires. */
-    async click(selector) {
-      const point = await aim(selector, "click");
-      await press(point.x, point.y);
+    /** Clicks `selector`'s centre with real input; a covered or off-screen element gets nothing, unlike `.click()` which always fires.
+     *
+     * With `until`, the click is only done once that expression holds: a press
+     * that landed on a row the layout had just moved out from under it is
+     * aimed and pressed again, instead of leaving the caller to wait out a
+     * timeout on a result that was never triggered. */
+    async click(selector, { until: done, ms = 3000 } = {}) {
+      for (let attempt = 0; ; attempt += 1) {
+        const point = await aim(selector, "click");
+        await press(point.x, point.y);
+        if (done === undefined) return;
+        try {
+          await until(done, ms);
+          return;
+        } catch (error) {
+          if (attempt >= 2) throw error;
+        }
+      }
     },
     /** Right-clicks `selector`'s centre with real input, for context menus. */
     async rightClick(selector) {

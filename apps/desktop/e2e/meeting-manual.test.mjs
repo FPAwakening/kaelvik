@@ -101,12 +101,12 @@ test("manual meeting keeps one model per role at 640x480 and retries only the mi
     };
   });
   const app = await launch(box, model);
-  async function press(name, scroll = true) {
+  async function press(name, scroll = true, done) {
     const node = field(name);
     await app.until(`${node}?.disabled === false`, 10000);
     if (scroll) await app.ev(`${node}.scrollIntoView({block:"center"})`);
     assert.equal(await app.hitAt(node), "self", name);
-    await app.click(node);
+    await app.click(node, done === undefined ? undefined : { until: done });
   }
   async function enter(name, text) {
     await press(name);
@@ -179,9 +179,8 @@ test("manual meeting keeps one model per role at 640x480 and retries only the mi
     await app.shot("meeting-questions-small");
     await press("round", false);
     await app.until(`!!${field("follow")}`, 15000);
-    await press("follow", false);
     const first = 'document.querySelector(".mt-dialog input[type=checkbox]")';
-    await app.until(`!!${first}`, 5000);
+    await press("follow", false, `!!${first}`);
     assert.equal(await app.hitAt(first), "self");
     await app.click(first);
     await enter("follow-text", "Which evidence is missing?");

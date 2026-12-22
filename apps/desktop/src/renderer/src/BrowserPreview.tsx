@@ -43,8 +43,12 @@ export function BrowserPreview({
   const [dismissed, setDismissed] = useState<string>();
   const focusAddress = useCallback(() => {
     setMore(false);
-    address.current?.focus();
-    address.current?.select();
+    // The pane may have just been opened by the same keystroke that asked for
+    // focus, so the address bar is not mounted yet; a frame later it is.
+    requestAnimationFrame(() => {
+      address.current?.focus();
+      address.current?.select();
+    });
   }, []);
   /** Set while the shown page's file chooser is open, waiting on the person's pick. */
   const [fileWant, setFileWant] = useState<{ nodeId: number; mode: string }>();

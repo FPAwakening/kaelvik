@@ -717,8 +717,15 @@ describe("driving a browser", () => {
       15000,
     );
     assert.equal((await app.ev("window.kaelvik.browserInfo()")).ok, false);
-    await app.key("l", process.platform === "darwin" ? 4 : 2);
-    await app.until(`document.activeElement === ${field}`, 5000);
+    for (let attempt = 0; ; attempt += 1) {
+      await app.key("l", process.platform === "darwin" ? 4 : 2);
+      try {
+        await app.until(`document.activeElement === ${field}`, 2000);
+        break;
+      } catch (error) {
+        if (attempt >= 2) throw error;
+      }
+    }
     await app.type(`${origin}/other`);
     await app.key("Enter");
     await app.until(

@@ -18,12 +18,12 @@ const roles = (models) =>
   });
 
 function driver(app) {
-  return async (name) => {
+  return async (name, done) => {
     const q = el(name);
     await app.until(`${q}?.disabled===false`, 15000);
     await app.ev(`${q}.scrollIntoView({block:"nearest"})`);
     assert.equal(await app.hitAt(q), "self", name);
-    await app.click(q);
+    await app.click(q, done === undefined ? undefined : { until: done });
   };
 }
 async function describeScene(app) {
@@ -63,7 +63,7 @@ it("goes from one description to the minutes and gets past a busy service and a 
     await app.resize(1280, 820);
     await app.sleep(250);
     await app.shot("direct-home");
-    await press("direct");
+    await press("direct", `!!${el("recommending")}`);
     await app.until(`${el("recommending")}?.textContent.includes("自动开始讨论")`, 8000);
     assert.equal(await app.ev(`!!${el("next")}`), false);
     await app.shot("direct-roles");
