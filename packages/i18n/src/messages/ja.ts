@@ -151,6 +151,7 @@ export const ja: Messages = {
   "run.notice.retry": "モデルとの接続が切れました。{seconds} 秒後に {attempt} 回目を再試行…",
   "run.notice.modelFallback": "モデルが失敗し続けたため {model} に切り替えました",
   "run.summary.verifyFailed": "自動チェックが {count} 回失敗",
+  "run.summary.masked": "マスク {count} 件",
   "run.summary.refused": "拒否しました",
   "run.summary.refused.detail": "拒否しました：{detail}",
   "run.summary.cached": "キャッシュヒット {pct}%",
@@ -948,8 +949,6 @@ export const ja: Messages = {
   "main.vision.notMarked":
     "モデル「{name}」は画像対応として登録されていません。見えるモデルなら「設定」で「画像入力に対応」をオンにするか、別のモデルに変えてください。",
   "main.model.requestFailed": "モデルリクエストに失敗しました。",
-  "main.dlp.redacted":
-    "モデルへ送る内容から {count} 件の機微情報らしき箇所（認証情報・個人情報・内部アドレス）をマスクしました。",
   "main.vision.notKept":
     "画像付きのこのメッセージは会話に残されませんでした。このモデルが画像に非対応なら、「設定」で「画像入力に対応」を外してください。",
   "main.visual.reason": "新しいビジュアル基準画像（{n} 枚）を受け入れます。Agent の説明：{note}",
@@ -2746,6 +2745,9 @@ export const ja: Messages = {
     "マージ：組織が有効にしたルールはオフにできません。さらに厳しくすることだけ可能です。",
   "set.dlp.rulesOrgOff": "組織ルールはオフです。個人ルールのみ適用されます。",
   "set.dlp.org": "組織",
+  "notice.dlp.masked":
+    "モデルへ送る内容から {count} 件の機微情報らしき箇所（認証情報・個人情報・内部アドレス）をマスクしました。",
+  "notice.dlp.more": "ほか {count} 件は一覧に表示していません。",
   "notice.dlp.secret": "シークレットの疑い",
   "notice.dlp.personal": "個人情報",
   "notice.dlp.address": "内部アドレス",

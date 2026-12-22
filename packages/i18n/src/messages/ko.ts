@@ -152,6 +152,7 @@ export const ko: Messages = {
   "run.notice.retry": "모델 연결이 끊겼습니다. {seconds}초 후 {attempt}번째로 재시도…",
   "run.notice.modelFallback": "모델이 계속 실패하여 {model}(으)로 전환했습니다",
   "run.summary.verifyFailed": "자동 검사 {count}회 실패",
+  "run.summary.masked": "마스킹 {count}곳",
   "run.summary.refused": "거부됨",
   "run.summary.refused.detail": "거부됨: {detail}",
   "run.summary.cached": "캐시 적중 {pct}%",
@@ -939,8 +940,6 @@ export const ko: Messages = {
   "main.vision.notMarked":
     "모델「{name}」은 이미지 지원으로 표시되어 있지 않습니다. 볼 수 있는 모델이라면 「설정」에서 「이미지 입력 지원」을 켜거나 다른 모델로 바꾸세요.",
   "main.model.requestFailed": "모델 요청이 실패했습니다.",
-  "main.dlp.redacted":
-    "모델로 보내는 내용에서 민감 정보로 보이는 부분(자격 증명·개인 정보·내부 주소) {count}곳을 가렸습니다.",
   "main.vision.notKept":
     "이미지가 있는 이 메시지는 대화에 남지 않았습니다. 이 모델이 이미지를 볼 수 없다면 「설정」에서 「이미지 입력 지원」을 해제하세요.",
   "main.visual.reason": "새 시각 기준 이미지({n}장)를 수락합니다. Agent의 설명: {note}",
@@ -2711,6 +2710,9 @@ export const ko: Messages = {
   "set.dlp.rulesMerged": "병합: 조직이 켜 둔 규칙은 끌 수 없고 더 엄격하게만 할 수 있습니다.",
   "set.dlp.rulesOrgOff": "조직 규칙이 꺼져 있어 개인 규칙만 적용됩니다.",
   "set.dlp.org": "조직",
+  "notice.dlp.masked":
+    "모델로 보내는 내용에서 민감 정보로 보이는 부분(자격 증명·개인 정보·내부 주소) {count}곳을 가렸습니다.",
+  "notice.dlp.more": "목록에 없는 항목이 {count}곳 더 있습니다.",
   "notice.dlp.secret": "비밀 의심",
   "notice.dlp.personal": "개인 정보",
   "notice.dlp.address": "내부 주소",

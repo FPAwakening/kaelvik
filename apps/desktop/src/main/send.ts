@@ -337,12 +337,8 @@ export function createSend(
     const guard = {
       internalDomains: () => maskMode.domains ?? [],
       redactor: c.redactor,
-      onRedaction: (count: number, spans: MaskedSpan[]) =>
-        tell(c, {
-          type: "notice",
-          text: t("main.dlp.redacted", { count }),
-          spans: spansForNotice(spans),
-        }),
+      onRedaction: (_count: number, spans: MaskedSpan[]) =>
+        tell(c, { type: "masked", ...spansForNotice(spans) }),
     };
     const spend = new RunSpend();
     const guarded = (inner: ModelClient, rates: (ModelPrices & { name: string }) | undefined) =>

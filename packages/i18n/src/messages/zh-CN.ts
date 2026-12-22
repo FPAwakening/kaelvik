@@ -145,6 +145,7 @@ export const zhCN = {
   "run.notice.retry": "模型连接中断，{seconds} 秒后第 {attempt} 次重试…",
   "run.notice.modelFallback": "模型持续失败，已切换到 {model}",
   "run.summary.verifyFailed": "自动验证 {count} 次未通过",
+  "run.summary.masked": "脱敏 {count} 处",
   "run.summary.refused": "已拒绝",
   "run.summary.refused.detail": "已拒绝：{detail}",
   "run.summary.cached": "缓存命中 {pct}%",
@@ -881,8 +882,6 @@ export const zhCN = {
   "main.vision.notMarked":
     "模型「{name}」没有标记为支持图片。如果它能看图，请在「设置」里为它勾选「支持图片输入」，或换一个模型。",
   "main.model.requestFailed": "模型请求失败。",
-  "main.dlp.redacted":
-    "发往模型的内容里隐去了 {count} 处疑似敏感信息（密钥、个人信息或内部地址）。",
   "main.vision.notKept":
     "这条带图片的消息没有保留在对话里。如果这个模型不能看图，请在「设置」里取消它的「支持图片输入」。",
   "main.visual.reason": "接受新的视觉基线图（{n} 张）。Agent 的说明：{note}",
@@ -2595,6 +2594,9 @@ export const zhCN = {
   "set.dlp.rulesMerged": "合并模式：组织开着的规则不可关，你可再加严。",
   "set.dlp.rulesOrgOff": "组织规则已关闭，仅个人规则生效。",
   "set.dlp.org": "组织",
+  "notice.dlp.masked":
+    "发往模型的内容里隐去了 {count} 处疑似敏感信息（密钥、个人信息或内部地址）。",
+  "notice.dlp.more": "另有 {count} 处未逐条列出。",
   "notice.dlp.secret": "疑似密钥",
   "notice.dlp.personal": "个人信息",
   "notice.dlp.address": "内部地址",

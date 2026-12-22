@@ -150,3 +150,55 @@ describe("a message sent into a run in progress", () => {
     expect(state.items[2]).toMatchObject({ kind: "assistant", text: "the answer to it" });
   });
 });
+
+describe("what outbound masking hid", () => {
+  const ip = { kind: "address" as const, rule: "net:private-ip", text: "10.0.0.12" };
+  const mail = { kind: "personal" as const, rule: "personal:email", text: "me@corp.cn" };
+  const start: State = { items: [], busy: true, queue: [], contextUsed: 0 };
+  const run = (state: State, ...events: SessionEvent[]): State =>
+    events.reduce((now, event) => reduce(now, { type: "event", event }), state);
+  const masked = (spans: (typeof ip | typeof mail)[], more = 0): SessionEvent => ({
+    type: "masked",
+    spans,
+    more,
+  });
+  const tool = (id: string): SessionEvent => ({
+    type: "tool_start",
+    call: { id, name: "file_read", arguments: { path: "a.ini" } },
+  });
+  const said = (state: State) => state.items.filter((item) => item.kind === "masked");
+
+  it("is one row for a run, however many requests carry the same values", () => {
+    const state = run(
+      start,
+      { type: "dequeued", text: "go" },
+      masked([ip]),
+      tool("1"),
+      masked([ip]),
+      tool("2"),
+      masked([ip, mail]),
+      tool("3"),
+      masked([ip, mail]),
+    );
+    expect(said(state)).toEqual([{ kind: "masked", spans: [ip, mail], more: 0 }]);
+    // It stays where it first appeared rather than chasing the newest step.
+    expect(state.items.map((item) => item.kind)).toEqual([
+      "user",
+      "masked",
+      "tool",
+      "tool",
+      "tool",
+    ]);
+  });
+
+  it("speaks up in a later turn only for what the thread has not said yet", () => {
+    let state = run(start, { type: "dequeued", text: "one" }, masked([ip], 3));
+    state = run(state, { type: "dequeued", text: "two" }, masked([ip], 3));
+    expect(said(state)).toHaveLength(1);
+    state = run(state, masked([ip, mail], 5));
+    expect(said(state)).toEqual([
+      { kind: "masked", spans: [ip], more: 3 },
+      { kind: "masked", spans: [mail], more: 2 },
+    ]);
+  });
+});

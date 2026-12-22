@@ -271,18 +271,25 @@ function TurnViewInner({
   const latestCheck = turn.rest.findLastIndex((item) => item.kind === "verify");
   const verification = turn.rest[latestCheck];
   const work = turn.rest.filter(
-    (_, index) => index !== latestCheck && (answerAt < 0 || index < answerAt),
+    (item, index) =>
+      item.kind === "masked" || (index !== latestCheck && (answerAt < 0 || index < answerAt)),
   );
   const after =
     answerAt < 0
       ? []
-      : turn.rest.slice(answerAt).filter((_, index) => index + answerAt !== latestCheck);
+      : turn.rest
+          .slice(answerAt)
+          .filter((item, index) => item.kind !== "masked" && index + answerAt !== latestCheck);
   // Notices answer the person (/help, /cost, refusals); they are not part of the
   // foldable work that produced a reply, or a turn that is only notices would
   // collapse into nothing.
   const folded = work.filter((item) => item.kind !== "notice");
   const surfaced = work.filter((item) => item.kind === "notice");
   const steps = folded.filter((item) => item.kind === "tool").length;
+  const masked = folded.reduce(
+    (sum, item) => (item.kind === "masked" ? sum + item.spans.length + item.more : sum),
+    0,
+  );
   const failedRounds = folded.filter(
     (item) => item.kind === "verify" && (item.state === "failed" || item.state === "retrying"),
   ).length;
@@ -333,6 +340,7 @@ function TurnViewInner({
               </>
             )}
             {failedRounds > 0 && ` · ${t("run.summary.verifyFailed", { count: failedRounds })}`}
+            {masked > 0 && ` · ${t("run.summary.masked", { count: masked })}`}
             {refusal?.kind === "approval" &&
               ` · ${
                 refusedDetail === undefined
@@ -533,30 +541,30 @@ function RowInner({
     case "notice":
       return (
         <div className={item.quiet ? "notice quiet" : "notice"}>
-          {item.spans !== undefined && item.spans.length > 0 ? (
-            <details className="notice-detail">
-              <summary>{item.text}</summary>
-              <ul>
-                {item.spans.map((span, at) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: notice spans are static and have no id
-                  <li key={`${span.rule}-${span.text}-${at}`}>
-                    <span className="dlp-kind">
-                      {t(`notice.dlp.${span.kind}` as MessageKey)} · {span.rule}
-                    </span>
-                    <code>{span.text}</code>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : (
-            item.text
-          )}
+          {item.text}
           {item.continueRun === true && onContinue !== undefined && (
             <button type="button" className="btn" onClick={onContinue}>
               {t("notice.continue")}
             </button>
           )}
         </div>
+      );
+    case "masked":
+      return (
+        <details className="notice quiet notice-detail">
+          <summary>{t("notice.dlp.masked", { count: item.spans.length + item.more })}</summary>
+          <ul>
+            {item.spans.map((span) => (
+              <li key={`${span.rule}-${span.text}`}>
+                <span className="dlp-kind">
+                  {t(`notice.dlp.${span.kind}` as MessageKey)} · {span.rule}
+                </span>
+                <code>{span.text}</code>
+              </li>
+            ))}
+            {item.more > 0 && <li>{t("notice.dlp.more", { count: item.more })}</li>}
+          </ul>
+        </details>
       );
     case "verify":
       return <VerifyCard item={item} />;

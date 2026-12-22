@@ -443,12 +443,7 @@ export function registerSessionIpc(h: Host): void {
     const client = guardModel(raw, {
       internalDomains: () => host.policy().network.allow,
       ...(c.redactor === undefined ? {} : { redactor: c.redactor }),
-      onRedaction: (count, spans) =>
-        host.tell(c, {
-          type: "notice",
-          text: t("main.dlp.redacted", { count }),
-          spans: spansForNotice(spans),
-        }),
+      onRedaction: (_count, spans) => host.tell(c, { type: "masked", ...spansForNotice(spans) }),
     });
     const session = c.session;
     const before = session.checkpoint?.upTo ?? 0;

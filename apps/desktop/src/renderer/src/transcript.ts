@@ -183,8 +183,13 @@ export type Item =
       text: string;
       quiet?: boolean;
       continueRun?: boolean;
-      /** What a masking notice hid, one row per span, expandable in place. */
-      spans?: { kind: string; rule: string; text: string }[];
+    }
+  | {
+      /** What was first hidden from the model in this turn; at most one per turn. */
+      kind: "masked";
+      spans: { kind: string; rule: string; text: string }[];
+      /** How many more were hidden than `spans` lists. */
+      more: number;
     }
   | {
       kind: "verify";
@@ -652,29 +657,44 @@ function reduceAction(state: State, action: Action): State {
         ended: undefined,
       };
     case "notice": {
-      // A masking notice carries the hidden spans — it stays a row of its own
-      // so the detail can be expanded; a plain note about the message just
-      // sent is kept with it, so it stays in view once the work is folded.
+      // A note about the message just sent is kept with it, so it stays in
+      // view once the work is folded.
       const asked = items.findLastIndex((item) => item.kind === "user");
       const question = items[asked];
-      if (event.spans === undefined && question?.kind === "user" && asked === items.length - 1) {
+      if (question?.kind === "user" && asked === items.length - 1) {
         items[asked] = {
           ...question,
           note: question.note === undefined ? event.text : `${question.note}\n${event.text}`,
         };
         return { ...state, items };
       }
-      return {
-        ...state,
-        items: [
-          ...items,
-          {
-            kind: "notice",
-            text: event.text,
-            ...(event.spans === undefined ? {} : { spans: event.spans }),
-          },
-        ],
-      };
+      return { ...state, items: [...items, { kind: "notice", text: event.text }] };
+    }
+    case "masked": {
+      // Every request carries the whole conversation, so what was hidden once is
+      // hidden again at each step: only what the thread has not said yet counts.
+      const told = new Set<string>();
+      let more = event.more;
+      for (const item of items) {
+        if (item.kind !== "masked") continue;
+        for (const span of item.spans) told.add(`${span.rule}\n${span.text}`);
+        more -= item.more;
+      }
+      const spans = event.spans.filter((span) => !told.has(`${span.rule}\n${span.text}`));
+      more = Math.max(0, more);
+      if (spans.length === 0 && more === 0) return state;
+      const at = items.findLastIndex((item) => item.kind === "masked" || item.kind === "user");
+      const current = items[at];
+      if (current?.kind === "masked") {
+        items[at] = {
+          ...current,
+          spans: [...current.spans, ...spans],
+          more: current.more + more,
+        };
+      } else {
+        items.push({ kind: "masked", spans, more });
+      }
+      return { ...state, items };
     }
     case "assistant_message":
       // The latest request's input size is how full the window is right now.

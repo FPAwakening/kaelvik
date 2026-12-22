@@ -179,17 +179,25 @@ export function withDemask(inner: ToolGateway, redactor: Redactor | undefined): 
 
 /**
  * The notice payload for one redaction: the masked spans the person may expand
- * to see exactly what was withheld, capped so a burst never floods the frame
- * and each original trimmed to a single line of reasonable length.
+ * to see exactly what was withheld, each distinct value once (a request carries
+ * the whole conversation, so one value is often masked many times), capped so a
+ * burst never floods the frame and each original trimmed to a reasonable
+ * length. `more` counts the distinct values the cap left out.
  */
 export function spansForNotice(
   spans: readonly MaskedSpan[],
   limit = 64,
   textAt = 200,
-): { kind: MaskedSpan["kind"]; rule: string; text: string }[] {
-  return spans.slice(0, limit).map((span) => ({
-    kind: span.kind,
-    rule: span.rule,
-    text: span.original.length > textAt ? `${span.original.slice(0, textAt)}…` : span.original,
-  }));
+): { spans: { kind: MaskedSpan["kind"]; rule: string; text: string }[]; more: number } {
+  const distinct = [
+    ...new Map(spans.map((span) => [`${span.rule}\n${span.original}`, span])).values(),
+  ];
+  return {
+    spans: distinct.slice(0, limit).map((span) => ({
+      kind: span.kind,
+      rule: span.rule,
+      text: span.original.length > textAt ? `${span.original.slice(0, textAt)}…` : span.original,
+    })),
+    more: Math.max(0, distinct.length - limit),
+  };
 }

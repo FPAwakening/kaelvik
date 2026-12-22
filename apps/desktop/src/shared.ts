@@ -628,11 +628,17 @@ export type SessionEvent =
   | { type: "steer_pending"; id: string; text: string; images?: string[]; files?: string[] }
   /** The run has taken that message in: it is now part of what the model is answering. */
   | { type: "steer_delivered"; id: string }
-  /** Something the person should know that is not part of the transcript. `spans` lists what a masking notice hid, expandable in place. */
+  /** Something the person should know that is not part of the transcript. */
+  | { type: "notice"; text: string }
+  /**
+   * What outbound masking hid from one model request, each distinct value once;
+   * `more` counts those left out of `spans`. Sent for every request that hid
+   * anything, so the same values come again with each step of a run.
+   */
   | {
-      type: "notice";
-      text: string;
-      spans?: { kind: "secret" | "personal" | "address" | "custom"; rule: string; text: string }[];
+      type: "masked";
+      spans: { kind: "secret" | "personal" | "address" | "custom"; rule: string; text: string }[];
+      more: number;
     }
   /** An update finished downloading; info() now carries it. */
   | { type: "update" }

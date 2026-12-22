@@ -153,6 +153,7 @@ export const en: Messages = {
   "run.notice.modelFallback": "The model kept failing; switched to {model}",
   "run.summary.verifyFailed":
     "{count, plural, one {automatic check failed once} other {automatic checks failed # times}}",
+  "run.summary.masked": "{count} masked",
   "run.summary.refused": "refused",
   "run.summary.refused.detail": "refused: {detail}",
   "run.summary.cached": "{pct}% cached",
@@ -962,8 +963,6 @@ export const en: Messages = {
   "main.vision.notMarked":
     "Model “{name}” is not marked as accepting images. If it can see, tick “Accepts image input” for it in “Settings”, or pick another model.",
   "main.model.requestFailed": "The model request failed.",
-  "main.dlp.redacted":
-    "{count} likely-sensitive spans (credentials, personal details or internal addresses) were masked before content left for the model.",
   "main.vision.notKept":
     "This message with images was not kept in the conversation. If the model cannot see, untick “Accepts image input” for it in “Settings”.",
   "main.visual.reason": "Accept {n} new visual baseline images. The agent's note: {note}",
@@ -2758,6 +2757,9 @@ export const en: Messages = {
     "Merged: rules the organization keeps on cannot be turned off; you can only add stricter ones.",
   "set.dlp.rulesOrgOff": "The organization's rules are off; only your own rules apply.",
   "set.dlp.org": "org",
+  "notice.dlp.masked":
+    "{count} likely-sensitive spans (credentials, personal details or internal addresses) were masked before content left for the model.",
+  "notice.dlp.more": "{count} more not listed.",
   "notice.dlp.secret": "suspected secret",
   "notice.dlp.personal": "personal identifier",
   "notice.dlp.address": "internal address",

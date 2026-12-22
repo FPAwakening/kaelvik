@@ -1,7 +1,7 @@
 import type { ModelClient, ModelRequest, ToolGateway } from "@kaelvik/engine";
 import { Redactor } from "@kaelvik/protocol";
 import { describe, expect, it } from "vitest";
-import { guardModel, scrubRequest, withDemask } from "./dlp.js";
+import { guardModel, scrubRequest, spansForNotice, withDemask } from "./dlp.js";
 
 const SECRET = `sk-${"x9Y8".repeat(9)}`;
 const usage = { inputTokens: 1, outputTokens: 1, cachedInputTokens: 0 };
@@ -103,6 +103,28 @@ describe("guardModel", () => {
       void event;
     }
     expect(reported).toEqual([]);
+  });
+});
+
+describe("spansForNotice", () => {
+  const span = (original: string) => ({
+    kind: "address" as const,
+    rule: "net:private-ip",
+    original,
+  });
+
+  it("lists a value masked in several messages once", () => {
+    const { spans } = scrubRequest(request);
+    expect(spans).toHaveLength(4);
+    const told = spansForNotice(spans);
+    expect(told.spans.map((item) => item.text).sort()).toEqual(["me@corp.cn", SECRET].sort());
+    expect(told.more).toBe(0);
+  });
+
+  it("counts the distinct values its cap leaves out, not the repeats", () => {
+    const told = spansForNotice([span("a"), span("a"), span("b"), span("c"), span("c")], 2);
+    expect(told.spans.map((item) => item.text)).toEqual(["a", "b"]);
+    expect(told.more).toBe(1);
   });
 });
 
