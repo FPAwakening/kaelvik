@@ -148,10 +148,10 @@ const bridge: Bridge = {
   listArt: () => ipcRenderer.invoke("art:list"),
   importArt: () => ipcRenderer.invoke("art:import"),
   removeArt: (id) => ipcRenderer.invoke("art:remove", id),
+  extractSpreadsheet: (bytes) => ipcRenderer.invoke("attachments:spreadsheet", bytes),
   send: (text, attachments, id) => ipcRenderer.invoke("session:send", text, attachments ?? [], id),
   steer: (text, attachments, id) =>
     ipcRenderer.invoke("session:steer", text, attachments ?? [], id),
-  pickAttachments: () => ipcRenderer.invoke("attachments:pick"),
   abort: () => ipcRenderer.invoke("session:abort"),
   pause: () => ipcRenderer.invoke("session:pause"),
   effort: () => ipcRenderer.invoke("session:effort:get"),

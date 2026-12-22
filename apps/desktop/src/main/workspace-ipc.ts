@@ -1,10 +1,7 @@
 import { existsSync, statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { gitBranch } from "@kaelvik/agent-runtime";
 import { app, dialog } from "electron";
-import type { Attachment } from "../shared.js";
-import { IMAGE_TYPES, MAX_FILE_CHARS, MAX_IMAGE_BYTES } from "./attachments.js";
 import { ctx, handle, sendTo, windowWith } from "./context.js";
 import type { Host } from "./host.js";
 import { t } from "./i18n.js";
@@ -213,38 +210,6 @@ export function registerWorkspaceIpc(host: Host): void {
     const project = ctx().workspace;
     if (project === undefined || typeof path !== "string") return [];
     return host.linked.remove(project, path);
-  });
-  handle("attachments:pick", async () => {
-    const empty = { attachments: [] as Attachment[], problems: [] as string[] };
-    const shown = ctx().window;
-    if (shown === undefined) return empty;
-    const picked = await dialog.showOpenDialog(shown, {
-      properties: ["openFile", "multiSelections"],
-    });
-    if (picked.canceled) return empty;
-    const attachments: Attachment[] = [];
-    const problems: string[] = [];
-    for (const path of picked.filePaths.slice(0, 12)) {
-      const name = basename(path);
-      const mediaType = IMAGE_TYPES[name.split(".").at(-1)?.toLowerCase() ?? ""];
-      try {
-        const bytes = await readFile(path);
-        if (mediaType !== undefined) {
-          if (bytes.length > MAX_IMAGE_BYTES) problems.push(t("main.attach.tooBig", { name }));
-          else attachments.push({ kind: "image", name, mediaType, data: bytes.toString("base64") });
-        } else if (bytes.subarray(0, 8192).includes(0)) {
-          problems.push(t("main.attach.notText", { name }));
-        } else {
-          const text = bytes.toString("utf8");
-          if (text.length > MAX_FILE_CHARS)
-            problems.push(t("main.attach.tooLong", { name, n: MAX_FILE_CHARS }));
-          attachments.push({ kind: "file", name, text: text.slice(0, MAX_FILE_CHARS) });
-        }
-      } catch {
-        problems.push(t("main.attach.readFail", { name }));
-      }
-    }
-    return { attachments, problems };
   });
   handle("workspace:spawn", async (path: unknown, options: unknown) => {
     // Another window in this same process: every window shares the one store and its write queue.

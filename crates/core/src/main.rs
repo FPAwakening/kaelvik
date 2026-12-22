@@ -50,6 +50,15 @@ const USAGE: &str = "usage: kaelvik-core --workspace <dir> [--extra-root <dir>].
 
 /// Serves line-delimited JSON-RPC on stdin and stdout until stdin closes.
 fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("--extract-spreadsheet") {
+        return match documents::read_spreadsheet(std::io::stdin().lock()) {
+            Ok(text) => match std::io::stdout().lock().write_all(text.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            },
+            Err(error) => ExitCode::from(error as u8),
+        };
+    }
     #[cfg(target_os = "linux")]
     if let Some(code) = linux::hidden_main(&std::env::args().skip(1).collect::<Vec<_>>()) {
         return ExitCode::from(u8::try_from(code).unwrap_or(1));

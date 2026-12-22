@@ -374,7 +374,21 @@ export const ko: Messages = {
   "attach.remove": "{name} 제거",
   "composer.attach.badType":
     "{name}은(는) 첨부할 수 없는 이미지 형식(png/jpeg/gif/webp)이라 추가되지 않았습니다.",
-  "composer.attach.textTooBig": "{name}은(는) 256KB를 넘어 추가되지 않았습니다.",
+  "composer.attach.limit": "메시지당 첨부 파일은 최대 {n}개입니다.",
+  "excerpt.encoding": "인코딩",
+  "excerpt.head": "처음",
+  "excerpt.tail": "끝",
+  "excerpt.part": "일부",
+  "excerpt.choose": "구간 선택",
+  "excerpt.prev": "이전",
+  "excerpt.next": "다음",
+  "excerpt.query": "로컬에서 전체 파일 검색 (대소문자 구분)",
+  "excerpt.search": "찾기",
+  "excerpt.nextMatch": "다음 찾기",
+  "excerpt.noMatch": "더 이상 일치하는 내용이 없습니다. 다른 검색어를 입력하세요.",
+  "excerpt.loading": "읽는 중…",
+  "excerpt.range": "총 {size}바이트 중 {start}–{end}바이트만 첨부합니다",
+  "excerpt.use": "이 구간 사용",
   "composer.attach.pasted": "붙여넣은 이미지",
   "composer.attach.reference":
     "클릭하면 입력에 참조가 삽입됩니다. 모델은 이름으로 이미지를 구분합니다",
@@ -404,7 +418,16 @@ export const ko: Messages = {
     "코드를 바꾼 뒤 프로젝트의 테스트와 검사를 자동으로 돌리고, 실패하면 에이전트에게 돌려보내 고치게 합니다. 클릭하면 끕니다. 다음 턴부터 적용.",
   "composer.verify.off.title": "자동 검증이 꺼져 있습니다. 클릭하면 켭니다. 다음 턴부터 적용.",
   "composer.attach.aria": "이미지나 파일 첨부",
-  "composer.attach.title": "이미지나 텍스트 파일을 첨부. 이미지는 바로 붙여넣을 수도 있습니다",
+  "composer.attach.title":
+    "이미지, 텍스트 파일 또는 Excel 통합 문서를 첨부하거나 이미지를 붙여넣으세요",
+  "composer.sheet.invalid":
+    "{name}을(를) 스프레드시트로 읽지 못했습니다. .xlsx 또는 .csv로 저장한 후 다시 시도하세요.",
+  "composer.sheet.limit":
+    "{name}이(가) 스프레드시트 한도(파일 64MB, 추출된 텍스트 8MB)를 초과합니다. 필요한 행만 내보내세요.",
+  "composer.sheet.encrypted":
+    "{name}은(는) 암호로 보호되어 있습니다. 먼저 로컬에 암호화되지 않은 사본을 저장하세요.",
+  "composer.sheet.empty": "{name}에 읽을 수 있는 셀 값이 없습니다.",
+  "excerpt.sheetRange": "추출된 텍스트 총 {size}바이트 중 {start}–{end}바이트만 첨부합니다",
   "composer.stop": "중지",
   "composer.pause": "일시 중지",
   "composer.send": "보내기",
@@ -935,7 +958,6 @@ export const ko: Messages = {
   "main.workspace.choose": "먼저 프로젝트 디렉터리를 선택하세요.",
   "main.attach.tooBig": "{name}이(가) 5MB를 초과해 첨부되지 않았습니다.",
   "main.attach.notText": "{name}은(는) 텍스트 파일이 아니어서 첨부되지 않았습니다.",
-  "main.attach.tooLong": "{name}이(가) 너무 길어 앞 {n}자만 첨부했습니다.",
   "main.attach.readFail": "{name}을(를) 읽지 못했습니다.",
   "main.hooks.max": "훅은 최대 20개입니다.",
   "main.hooks.badEvent": "이벤트가 올바르지 않습니다.",

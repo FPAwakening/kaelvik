@@ -389,6 +389,10 @@ export type Attachment =
   | { kind: "image"; name: string; mediaType: string; data: string }
   | { kind: "file"; name: string; text: string };
 
+export type SpreadsheetResult =
+  | { text: string }
+  | { error: "invalid" | "limit" | "encrypted" | "empty" };
+
 /**
  * The jobs a model can be given. `embedding` is the code search's vector
  * model (ADR 0030); unlike the others it never falls back to the main model,
@@ -1039,11 +1043,11 @@ export interface Bridge {
   /** Lets the user pick image files and copies them into the application's data folder. */
   importArt(): Promise<CustomArt[]>;
   removeArt(id: string): Promise<CustomArt[]>;
+  /** Reads a spreadsheet's bytes as text (ADR 0139). */
+  extractSpreadsheet(bytes: ArrayBuffer): Promise<SpreadsheetResult>;
   send(text: string, attachments?: Attachment[], sessionId?: string): Promise<boolean>;
   /** Stops the current answer early and sends this next, so it guides the work already done. */
   steer(text: string, attachments?: Attachment[], sessionId?: string): Promise<boolean>;
-  /** Lets the person choose pictures and text files to attach. `problems` says which could not be used and why. */
-  pickAttachments(): Promise<{ attachments: Attachment[]; problems: string[] }>;
   abort(): Promise<void>;
   /** Stops the run but keeps the waiting messages; the next send carries on. */
   pause(): Promise<void>;

@@ -3,7 +3,7 @@
 //! hand — Word's piece table, BIFF records, PowerPoint's record tree.
 //! A malformed stream is a bad read for that file only, never a panic.
 
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::Path;
 
 use encoding::{DecoderTrap, Encoding};
@@ -14,7 +14,6 @@ pub fn extract(path: &Path, kind: &str) -> Result<String, String> {
     let text = match kind {
         "legacy Word document" => word(&mut file)?,
         "legacy presentation" => powerpoint(&mut file)?,
-        "legacy spreadsheet" => workbook(&mut file)?,
         _ => return Err(format!("no reader for a {kind}")),
     };
     if text.trim().is_empty() {
@@ -23,14 +22,18 @@ pub fn extract(path: &Path, kind: &str) -> Result<String, String> {
     Ok(text)
 }
 
-fn stream(file: &mut cfb::CompoundFile<std::fs::File>, name: &str) -> Result<Vec<u8>, String> {
+fn stream(file: &mut cfb::CompoundFile<impl Read + Seek>, name: &str) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
-    let mut reader = file
+    let reader = file
         .open_stream(name)
         .map_err(|error| format!("the {name} stream could not be opened: {error}"))?;
     reader
+        .take(super::MAX_DOCUMENT_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("the {name} stream could not be read: {error}"))?;
+    if bytes.len() as u64 > super::MAX_DOCUMENT_BYTES {
+        return Err(format!("the {name} stream exceeds the extraction limit"));
+    }
     Ok(bytes)
 }
 
@@ -234,136 +237,146 @@ fn ppt_records(bytes: &[u8], out: &mut String, depth: usize) {
 // MULRK and BOOLERR; SST strings may continue across CONTINUE records with
 // a fresh option byte wherever character data crosses the boundary.
 
-fn workbook(file: &mut cfb::CompoundFile<std::fs::File>) -> Result<String, String> {
-    let data = stream(file, "Workbook").or_else(|_| stream(file, "Book"))?;
-    // SST payload = the 0x00FC record plus the CONTINUE records that follow it.
-    let mut sst_parts: Vec<&[u8]> = Vec::new();
-    let mut in_sst = false;
-    let mut at = 0usize;
-    let mut rows: Vec<(u32, u16, u16, String)> = Vec::new();
-    let mut sheets: Vec<String> = Vec::new();
+pub(super) fn workbook(
+    file: &mut cfb::CompoundFile<impl Read + Seek>,
+) -> Result<String, super::spreadsheet::SheetError> {
+    use super::spreadsheet::{SheetError as Error, SheetText};
+
+    if file.is_stream("EncryptedPackage") {
+        return Err(Error::Encrypted);
+    }
+    let data = stream(file, "Workbook")
+        .or_else(|_| stream(file, "Book"))
+        .map_err(|_| Error::Invalid)?;
+    let mut out = SheetText::default();
+    let mut sheets = std::collections::BTreeMap::<usize, String>::new();
+    let mut strings = Vec::new();
+    let mut at = 0;
+    let mut biff8 = true;
+    let mut chinese = false;
+    let mut string_result = None;
     while at + 4 <= data.len() {
         let (id, len) = (u16at(&data, at), u16at(&data, at + 2) as usize);
-        let end = (at + 4 + len).min(data.len());
-        let body = &data[at + 4..end];
-        match id {
-            0x00FC => {
-                sst_parts.push(body);
-                in_sst = true;
-            }
-            0x003C if in_sst => sst_parts.push(body),
-            0x0085 => {
-                // BOUNDSHEET: offset u32, state u8, type u8, name (u8 len,
-                // u8 flags, chars — flags bit0 = 16-bit chars).
-                if body.len() >= 8 {
-                    let name_len = body[6] as usize;
-                    let wide = body[7] & 1 != 0;
-                    let avail = body.len() - 8;
-                    let name = if wide {
-                        utf16(&body[8..8 + (name_len * 2).min(avail)])
-                    } else {
-                        ansi(&body[8..8 + name_len.min(avail)])
-                    };
-                    sheets.push(name);
-                }
-                in_sst = false;
-            }
-            0x00FD => {
-                // LABELSST: row, col, xf, sst index — resolved below.
-                if body.len() >= 10 {
-                    rows.push((
-                        u32at(body, 6),
-                        u16at(body, 0),
-                        u16at(body, 2),
-                        String::new(),
-                    ));
-                }
-                in_sst = false;
-            }
-            0x0203 => {
-                // NUMBER: row, col, xf, f64.
-                if body.len() >= 14 {
-                    let value = f64::from_le_bytes(body[6..14].try_into().unwrap_or_default());
-                    rows.push((0, u16at(body, 0), u16at(body, 2), number(value)));
-                }
-                in_sst = false;
-            }
-            0x027E => {
-                // RK: row, col, xf, u32 packed number.
-                if body.len() >= 10 {
-                    rows.push((
-                        0,
-                        u16at(body, 0),
-                        u16at(body, 2),
-                        number(rk(u32at(body, 6))),
-                    ));
-                }
-                in_sst = false;
-            }
-            0x00BD => {
-                // MULRK: row, first col, then (xf, rk) pairs, last col.
-                if body.len() >= 6 {
-                    let (row, first) = (u16at(body, 0), u16at(body, 2));
-                    let (pairs, _) = body[4..body.len() - 2].as_chunks::<6>();
-                    for (step, chunk) in pairs.iter().enumerate() {
-                        rows.push((0, row, first + step as u16, number(rk(u32at(chunk, 2)))));
-                    }
-                }
-                in_sst = false;
-            }
-            0x0205 => {
-                // BOOLERR: row, col, xf, value u8, is-error u8.
-                if body.len() >= 8 {
-                    let shown = if body[7] != 0 {
-                        format!("#ERR{}", body[6])
-                    } else if body[6] != 0 {
-                        "TRUE".to_owned()
-                    } else {
-                        "FALSE".to_owned()
-                    };
-                    rows.push((0, u16at(body, 0), u16at(body, 2), shown));
-                }
-                in_sst = false;
-            }
-            0x0204 => {
-                // LABEL (older inline-string form): row, col, xf, len u16,
-                // single-byte characters.
-                if body.len() >= 8 {
-                    let count = u16at(body, 6) as usize;
-                    let text = ansi(&body[8..8 + count.min(body.len() - 8)]);
-                    rows.push((0, u16at(body, 0), u16at(body, 2), text));
-                }
-                in_sst = false;
-            }
-            0x003C => in_sst = false,
-            _ => in_sst = false,
+        let end = at + 4 + len;
+        let body = data.get(at + 4..end).ok_or(Error::Invalid)?;
+        if let Some(name) = sheets.remove(&at) {
+            out.sheet(&name)?;
         }
-        at = end.max(at + 4);
-    }
-    let strings = shared_strings(&sst_parts);
-    let mut out = String::new();
-    for (index, name) in sheets.iter().enumerate() {
-        out.push_str(&format!("=== sheet {}: {} ===\n", index + 1, name));
-    }
-    let mut seen_blank_sheet = !sheets.is_empty();
-    for (sst_index, row, col, shown) in rows {
-        if seen_blank_sheet {
-            out.push_str("=== data ===\n");
-            seen_blank_sheet = false;
-        }
-        let value = if shown.is_empty() {
-            strings.get(sst_index as usize).cloned().unwrap_or_default()
-        } else {
-            shown
+        at = end;
+        let decode = |chars: &[u8]| {
+            if !biff8 && chinese {
+                encoding::all::GB18030
+                    .decode(chars, DecoderTrap::Replace)
+                    .unwrap_or_default()
+            } else {
+                ansi(chars)
+            }
         };
-        if !value.is_empty() {
-            out.push_str(&format!("{}{}\t{}\n", column_name(col), row + 1, value));
+        match id {
+            0x002F => return Err(Error::Encrypted),
+            0x0809 if body.len() >= 2 => biff8 = u16at(body, 0) >= 0x0600,
+            0x0042 if body.len() == 2 => chinese = u16at(body, 0) == 936,
+            0x0085 if body.len() >= 8 => {
+                if sheets.len() >= super::MAX_PARTS {
+                    return Err(Error::Limit);
+                }
+                let count = body[6] as usize;
+                let name = if biff8 && body[7] & 1 != 0 {
+                    utf16(body.get(8..8 + count * 2).ok_or(Error::Invalid)?)
+                } else {
+                    let begin = if biff8 { 8 } else { 7 };
+                    decode(body.get(begin..begin + count).ok_or(Error::Invalid)?)
+                };
+                let pos = u32at(body, 0) as usize;
+                if pos == 0 {
+                    out.sheet(&name)?;
+                } else {
+                    sheets.insert(pos, name);
+                }
+            }
+            0x00FC => {
+                let mut parts = vec![body];
+                while at + 4 <= data.len() && u16at(&data, at) == 0x003C {
+                    if parts.len() >= 65_536 {
+                        return Err(Error::Limit);
+                    }
+                    let next = at + 4 + u16at(&data, at + 2) as usize;
+                    parts.push(data.get(at + 4..next).ok_or(Error::Invalid)?);
+                    at = next;
+                }
+                strings = shared_strings(&parts)?;
+            }
+            0x0207 if body.len() >= 3 => {
+                if let Some((row, col)) = string_result.take() {
+                    let text = inline_label(body, biff8, decode)?;
+                    out.cell(row, col, &text)?;
+                }
+            }
+            _ if body.len() >= 8 => {
+                let (row, col) = (u16at(body, 0), u16at(body, 2));
+                match id {
+                    0x00FD if body.len() >= 10 => {
+                        let text = strings.get(u32at(body, 6) as usize).ok_or(Error::Invalid)?;
+                        out.cell(row, col, text)?;
+                    }
+                    0x0204 => out.cell(row, col, &inline_label(&body[6..], biff8, decode)?)?,
+                    0x0006 if body.get(12..14) == Some(&[0xff, 0xff]) => match body[6] {
+                        0 => string_result = Some((row, col)),
+                        1 => out.cell(row, col, if body[8] == 0 { "FALSE" } else { "TRUE" })?,
+                        2 => out.cell(row, col, &format!("#ERR{}", body[8]))?,
+                        _ => {}
+                    },
+                    0x0203 | 0x0006 if body.len() >= 14 => {
+                        let value = f64::from_le_bytes(body[6..14].try_into().unwrap_or_default());
+                        out.cell(row, col, &number(value))?;
+                    }
+                    0x027E if body.len() >= 10 => {
+                        out.cell(row, col, &number(rk(u32at(body, 6))))?
+                    }
+                    0x00BD => {
+                        let (pairs, _) = body[4..body.len() - 2].as_chunks::<6>();
+                        for (step, chunk) in pairs.iter().enumerate() {
+                            let next = col.checked_add(step as u16).ok_or(Error::Invalid)?;
+                            out.cell(row, next, &number(rk(u32at(chunk, 2))))?;
+                        }
+                    }
+                    0x0205 => {
+                        let value = if body[7] != 0 {
+                            format!("#ERR{}", body[6])
+                        } else {
+                            (if body[6] != 0 { "TRUE" } else { "FALSE" }).to_owned()
+                        };
+                        out.cell(row, col, &value)?;
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
         }
     }
-    Ok(out)
+    out.finish()
 }
 
-fn column_name(col: u16) -> String {
+fn inline_label(
+    body: &[u8],
+    biff8: bool,
+    decode: impl Fn(&[u8]) -> String,
+) -> Result<String, super::spreadsheet::SheetError> {
+    use super::spreadsheet::SheetError;
+    let count = u16at(body, 0) as usize;
+    if biff8 && body.get(2).is_some_and(|f| f & 1 != 0) {
+        Ok(utf16(
+            body.get(3..3 + count * 2).ok_or(SheetError::Invalid)?,
+        ))
+    } else {
+        let start = if biff8 { 3 } else { 2 };
+        Ok(decode(
+            body.get(start..start + count).ok_or(SheetError::Invalid)?,
+        ))
+    }
+}
+
+pub(super) fn column_name(col: u16) -> String {
     let mut name = String::new();
     let mut value = col;
     loop {
@@ -378,12 +391,12 @@ fn column_name(col: u16) -> String {
 }
 
 fn rk(raw: u32) -> f64 {
-    let mut value = if raw & 1 != 0 {
-        (raw >> 2) as i32 as f64
+    let mut value = if raw & 2 != 0 {
+        ((raw as i32) >> 2) as f64
     } else {
         f64::from_bits(((raw & 0xFFFF_FFFC) as u64) << 32)
     };
-    if raw & 2 != 0 {
+    if raw & 1 != 0 {
         value /= 100.0;
     }
     value
@@ -400,13 +413,15 @@ fn number(value: f64) -> String {
 /// The shared string table: `parts` is the SST record body then each
 /// CONTINUE body. String headers read across boundaries transparently;
 /// only a boundary inside character data carries a new option byte.
-fn shared_strings(parts: &[&[u8]]) -> Vec<String> {
+fn shared_strings(parts: &[&[u8]]) -> Result<Vec<String>, super::spreadsheet::SheetError> {
     let mut feed = Parts::new(parts);
-    let total = feed.u32();
-    let _unique = feed.u32();
-    let _ = total;
+    feed.skip(8)
+        .ok_or(super::spreadsheet::SheetError::Invalid)?;
     let mut strings = Vec::new();
     while let Some(cch) = feed.u16() {
+        if strings.len() >= super::spreadsheet::MAX_STRINGS {
+            return Err(super::spreadsheet::SheetError::Limit);
+        }
         let Some(mut flags) = feed.u8() else { break };
         let wide = flags & 1 != 0;
         let rich = if flags & 8 != 0 {
@@ -433,7 +448,7 @@ fn shared_strings(parts: &[&[u8]]) -> Vec<String> {
         let _ = feed.skip(rich as usize * 4 + ext as usize);
         strings.push(chars);
     }
-    strings
+    Ok(strings)
 }
 
 /// A byte cursor over consecutive record bodies. Non-character reads cross
@@ -494,8 +509,16 @@ impl<'a> Parts<'a> {
         Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
-    fn skip(&mut self, count: usize) -> Option<()> {
-        self.bytes(count).map(|_| ())
+    fn skip(&mut self, mut count: usize) -> Option<()> {
+        while count > 0 {
+            if !self.next() {
+                return None;
+            }
+            let take = count.min(self.parts[self.part].len() - self.at);
+            self.at += take;
+            count -= take;
+        }
+        Some(())
     }
 
     /// Reads up to `left` characters, stopping early at a record boundary —
@@ -552,8 +575,8 @@ mod tests {
 
     #[test]
     fn rk_numbers_decode() {
-        // Integer RK: raw = (value << 2) | 1; /100 flag set means percent.
-        assert_eq!(rk((42 << 2) | 1), 42.0);
+        assert_eq!(rk((42 << 2) | 2), 42.0);
+        assert_eq!(rk(((-42_i32 << 2) | 2) as u32), -42.0);
         assert_eq!(rk((250 << 2) | 3), 2.5);
     }
 
@@ -577,7 +600,7 @@ mod tests {
             // boundary falls inside "abc": CONTINUE opens with an option byte
         ];
         let cont: &[u8] = &[0, b'c', 4, 0, 1, b'd', 0, b'e', 0, b'f', 0, b'g', 0];
-        let strings = shared_strings(&[sst_body, cont]);
+        let strings = shared_strings(&[sst_body, cont]).unwrap();
         assert_eq!(strings, vec!["abc", "defg"]);
     }
 
@@ -649,7 +672,7 @@ mod tests {
         label.extend_from_slice(&1u32.to_le_bytes()); // sst index
         rec(&mut data, 0x00FD, &label);
         ole_file(&path, &[("Workbook", data)]);
-        let text = extract(&path, "legacy spreadsheet").unwrap();
+        let text = super::super::read_spreadsheet(std::fs::File::open(path).unwrap()).unwrap();
         assert!(text.contains("Main"), "{text}");
         assert!(text.contains("B2\tKaelvik"), "{text}");
     }

@@ -14,8 +14,18 @@ import type {
   SetStateAction,
 } from "react";
 import { useEffect, useRef, useState } from "react";
+import { IMAGE_TYPES, MAX_ATTACHMENTS, MAX_IMAGE_BYTES } from "../../attachment-limits.js";
 import type { AppInfo, Attachment, FlowState, PolicyInfo } from "../../shared.js";
+import {
+  type Excerpt,
+  excerptAttachment,
+  excerpts,
+  isSpreadsheet,
+  openText,
+  spreadsheetSource,
+} from "./attachment-text.js";
 import { BUILTIN_DESC } from "./builtins.js";
+import { ExcerptDialog } from "./ExcerptDialog.js";
 import { Icon } from "./Icon.js";
 import { tNow, useT } from "./i18n.js";
 import { LinkedDirsMenu } from "./LinkedDirsMenu.js";
@@ -23,7 +33,14 @@ import { networkText, ROLE_KEYS } from "./labels.js";
 import { PickMenu } from "./PickMenu.js";
 import type { PanelTodo } from "./WorkPanel.js";
 
-const MAX_DROP_TEXT_BYTES = 256 * 1024;
+function imageData(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
 
 export function Composer({
   draft,
@@ -92,6 +109,10 @@ export function Composer({
   wrapRef: RefObject<HTMLDivElement | null>;
 }) {
   const t = useT();
+  const picker = useRef<HTMLInputElement>(null);
+  const pendingFiles = useRef<{ file: File; pasted: boolean }[]>([]);
+  const [reading, setReading] = useState(false);
+  const [editing, setEditing] = useState<{ item: Attachment; part: Excerpt }>();
   const [attachNote, setAttachNote] = useState("");
   const [todoExpanded, setTodoExpanded] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -138,7 +159,7 @@ export function Composer({
 
   const [submitting, setSubmitting] = useState(false);
   const submit = async () => {
-    if (submitting) return;
+    if (submitting || reading || editing) return;
     const typed = draft.trim();
     if (typed === "" && attached.length === 0) return;
     if (attached.length === 0 && tryBuiltin(typed)) return;
@@ -154,67 +175,86 @@ export function Composer({
     }
   };
 
-  const pickAttachments = async () => {
-    const { attachments, problems } = await window.kaelvik.pickAttachments();
-    setAttached((held) => {
-      const merged: Attachment[] = [...held];
-      for (const item of attachments) {
-        merged.push({ ...item, name: uniqueIn(merged, item.name) });
+  // Both entry points supply browser File handles, never renderer-supplied paths.
+  const addFiles = async (files: File[], pasted = false) => {
+    if (!files.length) return;
+    // Two clipboard events can arrive before the first read completes. The
+    // existing loop consumes new entries in order, including one overflow marker.
+    const pending = pendingFiles.current;
+    const running = pending.length > 0;
+    for (const file of files.slice(0, MAX_ATTACHMENTS + 1 - pending.length)) {
+      pending.push({ file, pasted });
+    }
+    if (running) return;
+    setReading(true);
+    const problems: string[] = [];
+    const available = Math.max(0, MAX_ATTACHMENTS - attached.length);
+    try {
+      for (const [index, { file, pasted: fromClipboard }] of pending.entries()) {
+        if (index >= available) {
+          problems.push(tNow("composer.attach.limit", { n: MAX_ATTACHMENTS }));
+          break;
+        }
+        let name = file.name;
+        try {
+          if (file.type.startsWith("image/")) {
+            if (name === "" || (fromClipboard && /^image\.[a-z0-9]+$/i.test(name))) {
+              pastedCount.current += 1;
+              name = `${tNow("composer.attach.pasted")} ${pastedCount.current}`;
+            }
+            if (!IMAGE_TYPES.includes(file.type)) {
+              problems.push(tNow("composer.attach.badType", { name }));
+              continue;
+            }
+            if (file.size > MAX_IMAGE_BYTES) {
+              problems.push(tNow("main.attach.tooBig", { name }));
+              continue;
+            }
+            const data = await imageData(file);
+            setAttached((held) => [
+              ...held,
+              { kind: "image", name: uniqueIn(held, name), mediaType: file.type, data },
+            ]);
+          } else {
+            const source = isSpreadsheet(file)
+              ? await spreadsheetSource(file, window.kaelvik.extractSpreadsheet)
+              : file;
+            if ("error" in source) {
+              problems.push(tNow(`composer.sheet.${source.error}`, { name }));
+              continue;
+            }
+            const content = await openText(source);
+            if (content === null) {
+              problems.push(tNow("main.attach.notText", { name }));
+              continue;
+            }
+            setAttached((held) => {
+              const label = uniqueIn(held, name);
+              const item: Attachment =
+                typeof content === "string"
+                  ? { kind: "file", name: label, text: content }
+                  : excerptAttachment(label, content);
+              return [...held, item];
+            });
+          }
+        } catch {
+          problems.push(tNow("main.attach.readFail", { name }));
+        }
       }
-      return merged.slice(0, 12);
-    });
-    setAttachNote(problems.join(" "));
+    } finally {
+      pending.length = 0;
+      setAttachNote(problems.join(" "));
+      setReading(false);
+    }
   };
-  /** The formats the model may see; anything else the main process would drop silently. */
-  const IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-  const MAX_IMAGE = 5 * 1024 * 1024;
-  /** Why one picture may not ride along, as the strip says it; undefined when it may. */
-  const imageProblem = (file: File): string | undefined => {
-    const name = file.name === "" ? tNow("composer.attach.pasted") : file.name;
-    if (!IMAGE_MIME.has(file.type)) return tNow("composer.attach.badType", { name });
-    if (file.size > MAX_IMAGE) return tNow("main.attach.tooBig", { name });
-    return undefined;
-  };
-  /** A picture on the clipboard is attached instead of pasted as text. */
+
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const pictures = [...event.clipboardData.files].filter((file) =>
       file.type.startsWith("image/"),
     );
     if (pictures.length === 0) return;
     event.preventDefault();
-    for (const file of pictures) {
-      const problem = imageProblem(file);
-      if (problem !== undefined) {
-        setAttachNote(problem);
-        continue;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const data = String(reader.result).split(",")[1] ?? "";
-        // A clipboard screenshot's own name is empty or the meaningless
-        // "image.png" every platform hands out, so those are numbered instead;
-        // the number is how the person refers to one and how the model is told
-        // them apart. A file copied in a file manager keeps its real name.
-        const generic = file.name === "" || /^image\.[a-z0-9]+$/i.test(file.name);
-        let base = file.name;
-        if (generic) {
-          pastedCount.current += 1;
-          base = `${tNow("composer.attach.pasted")} ${pastedCount.current}`;
-        }
-        setAttached((held) =>
-          [
-            ...held,
-            {
-              kind: "image" as const,
-              name: uniqueIn(held, base),
-              mediaType: file.type,
-              data,
-            },
-          ].slice(0, 12),
-        );
-      };
-      reader.readAsDataURL(file);
-    }
+    void addFiles(pictures, true);
   };
 
   const trackMention = () => {
@@ -289,56 +329,7 @@ export function Composer({
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDropping(false);
-    const dropped = [...event.dataTransfer.files];
-    if (dropped.length === 0) return;
-    for (const file of dropped) {
-      if (file.type.startsWith("image/")) {
-        const problem = imageProblem(file);
-        if (problem !== undefined) {
-          setAttachNote(problem);
-          continue;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-          const data = String(reader.result).split(",")[1] ?? "";
-          let base = file.name;
-          if (base === "") {
-            pastedCount.current += 1;
-            base = `${tNow("composer.attach.pasted")} ${pastedCount.current}`;
-          }
-          setAttached((held) =>
-            [
-              ...held,
-              {
-                kind: "image" as const,
-                name: uniqueIn(held, base),
-                mediaType: file.type,
-                data,
-              },
-            ].slice(0, 12),
-          );
-        };
-        reader.readAsDataURL(file);
-      } else if (file.size > MAX_DROP_TEXT_BYTES) {
-        setAttachNote(tNow("composer.attach.textTooBig", { name: file.name }));
-      } else {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const text = typeof reader.result === "string" ? reader.result : "";
-          if (text.includes("\0")) {
-            setAttachNote(tNow("main.attach.notText", { name: file.name }));
-            return;
-          }
-          setAttached((held) =>
-            [...held, { kind: "file" as const, name: uniqueIn(held, file.name), text }].slice(
-              0,
-              12,
-            ),
-          );
-        };
-        reader.readAsText(file);
-      }
-    }
+    void addFiles([...event.dataTransfer.files]);
   };
 
   const doneCount = todos.filter((todo) => todo.status === "completed").length;
@@ -450,32 +441,68 @@ export function Composer({
           ))}
         </div>
       )}
-      {(attached.length > 0 || attachNote !== "") && (
+      {editing && (
+        <ExcerptDialog
+          initial={editing.part}
+          onClose={(part) => {
+            if (part) {
+              setAttached((held) =>
+                held.map((item) =>
+                  item === editing.item ? excerptAttachment(item.name, part) : item,
+                ),
+              );
+            }
+            setEditing(undefined);
+          }}
+        />
+      )}
+      {(attached.length > 0 || reading || attachNote !== "") && (
         <div className="attach-row" ref={attachRow}>
-          {attached.map((item, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: removed by position
-            <span className="pill" key={index}>
-              <button
-                type="button"
-                className="attach-ref"
-                title={t("composer.attach.reference")}
-                onClick={() => insertReference(item.name)}
-              >
-                {item.kind === "image" && (
-                  <img src={`data:${item.mediaType};base64,${item.data}`} alt="" />
+          {attached.map((item, index) => {
+            const part = excerpts.get(item);
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: removed by position
+              <span className="pill" key={index}>
+                <button
+                  type="button"
+                  className="attach-ref"
+                  title={t("composer.attach.reference")}
+                  onClick={() => insertReference(item.name)}
+                >
+                  {item.kind === "image" && (
+                    <img src={`data:${item.mediaType};base64,${item.data}`} alt="" />
+                  )}
+                  <span className="clip">{item.name}</span>
+                </button>
+                {part && (
+                  <button
+                    type="button"
+                    className="excerpt-select"
+                    title={t("excerpt.choose")}
+                    onClick={() => setEditing({ item, part })}
+                  >
+                    {t(
+                      part.match || (part.start && part.end < part.file.size)
+                        ? "excerpt.part"
+                        : part.start
+                          ? "excerpt.tail"
+                          : "excerpt.head",
+                    )}{" "}
+                    · {t("excerpt.choose")}
+                  </button>
                 )}
-                {item.name}
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t("attach.remove", { name: item.name })}
-                onClick={() => setAttached(attached.filter((_, at) => at !== index))}
-              >
-                <Icon name="x" size={11} />
-              </button>
-            </span>
-          ))}
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t("attach.remove", { name: item.name })}
+                  onClick={() => setAttached(attached.filter((_, at) => at !== index))}
+                >
+                  <Icon name="x" size={11} />
+                </button>
+              </span>
+            );
+          })}
+          {reading && <span className="sub">{t("excerpt.loading")}</span>}
           {attachNote !== "" && <span className="sub warn">{attachNote}</span>}
         </div>
       )}
@@ -509,6 +536,17 @@ export function Composer({
             ))}
           </div>
         )}
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          multiple
+          onChange={(event) => {
+            const input = event.currentTarget;
+            void addFiles([...(input.files ?? [])]);
+            input.value = "";
+          }}
+        />
         <textarea
           ref={field}
           rows={1}
@@ -607,7 +645,8 @@ export function Composer({
             className="icon-btn"
             aria-label={t("composer.attach.aria")}
             title={t("composer.attach.title")}
-            onClick={() => void pickAttachments()}
+            disabled={reading}
+            onClick={() => picker.current?.click()}
           >
             <Icon name="plus" size={16} />
           </button>
@@ -705,7 +744,7 @@ export function Composer({
                       : t("composer.send.queue")
                     : t("composer.send")
                 }
-                disabled={submitting || (!busy && nothingToSend)}
+                disabled={submitting || (reading && !nothingToSend) || (!busy && nothingToSend)}
                 onClick={() => {
                   if (busy && nothingToSend) onAbort();
                   else void submit();

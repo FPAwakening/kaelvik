@@ -48,6 +48,7 @@ import {
   restoreBrowser,
 } from "./agent-browser.js";
 import { registerAppIpc } from "./app-ipc.js";
+import { extractSpreadsheet } from "./attachments.js";
 import { AuditStats } from "./audit-stats.js";
 import { registerCollabIpc, startScheduleTicker } from "./collab-ipc.js";
 import {
@@ -56,6 +57,7 @@ import {
   ctx,
   emit,
   FREE,
+  handle,
   hold,
   newContext,
   ownerOf,
@@ -1552,6 +1554,7 @@ registerSettingsIpc(host);
 registerWorkspaceIpc(host);
 registerPanelIpc(settings);
 registerExtrasIpc();
+handle("attachments:spreadsheet", (bytes: unknown) => extractSpreadsheet(coreBinary(), bytes));
 
 async function deleteConversation(id: unknown): Promise<void> {
   if (typeof id !== "string") return;

@@ -1066,6 +1066,85 @@ details.change[open] > summary::before {
 .attach-row .attach-ref:hover {
   text-decoration: underline;
 }
+.attach-row .excerpt-select {
+  color: var(--accent-fg);
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  padding: 0 5px 0 8px;
+  background: none;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.excerpt {
+  width: min(780px, 94vw);
+  height: min(620px, 88vh);
+  margin: auto;
+  padding: 18px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+}
+.excerpt[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto minmax(56px, 1fr) auto;
+  gap: 10px;
+}
+.excerpt::backdrop {
+  background: #0007;
+}
+.excerpt-heading,
+.excerpt-heading label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.excerpt-heading label {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.excerpt-heading select {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  padding: 5px 8px;
+}
+.excerpt form,
+.excerpt-pages,
+.excerpt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.excerpt form input {
+  min-width: 0;
+  flex: 1;
+  background: var(--bg);
+  color: inherit;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  padding: 0 10px;
+}
+.excerpt pre {
+  user-select: text;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  font: 12px / 1.6 var(--mono);
+}
+.excerpt-actions {
+  justify-content: flex-end;
+}
 .attach-row .pill img {
   width: 22px;
   height: 22px;

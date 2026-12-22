@@ -7,6 +7,9 @@ use std::path::Path;
 
 mod ole;
 mod scanned;
+mod spreadsheet;
+
+pub use spreadsheet::read_spreadsheet;
 
 /// The document kind an extension claims, or `None` for the text reader.
 fn claimed_kind(path: &Path) -> Option<&'static str> {
@@ -80,7 +83,11 @@ pub fn extract(path: &Path) -> Result<Option<Extracted>, String> {
         let text = match kind {
             "notebook" => notebook(path)?,
             "PDF" => pdf(path, &mut images)?,
-            "Word document" | "spreadsheet" | "presentation" => office(path, kind)?,
+            "spreadsheet" | "legacy spreadsheet" => {
+                let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+                read_spreadsheet(file).map_err(|e| e.to_string())?
+            }
+            "Word document" | "presentation" => office(path, kind)?,
             _ => ole::extract(path, kind)?,
         };
         Ok(Extracted { text, kind, images })
@@ -185,13 +192,11 @@ fn pdf(path: &Path, images: &mut Vec<ExtractedImage>) -> Result<String, String> 
 }
 
 /// Text of an OOXML package. The parts that carry it differ per format:
-/// Word keeps paragraphs in word/document.xml, slides in ppt/slides/*.xml,
-/// sheets in xl/worksheets/*.xml with strings pooled in xl/sharedStrings.xml.
+/// Word keeps paragraphs in word/document.xml, slides in ppt/slides/*.xml.
 fn office(path: &Path, kind: &str) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("not a valid {kind}: {e}"))?;
     let mut parts = Vec::new();
-    let mut shared: Vec<String> = Vec::new();
     // The XML kept in memory across all parts together stays under a total
     // budget: the per-part cap alone would still multiply by the part count.
     let mut budget = 2 * MAX_PART_BYTES;
@@ -201,10 +206,6 @@ fn office(path: &Path, kind: &str) -> Result<String, String> {
         let wanted = match kind {
             "Word document" => name == "word/document.xml",
             "presentation" => name.starts_with("ppt/slides/slide") && name.ends_with(".xml"),
-            "spreadsheet" => {
-                name == "xl/sharedStrings.xml"
-                    || (name.starts_with("xl/worksheets/") && name.ends_with(".xml"))
-            }
             _ => false,
         };
         if !wanted || parts.len() >= MAX_PARTS || budget == 0 {
@@ -220,19 +221,11 @@ fn office(path: &Path, kind: &str) -> Result<String, String> {
             .map_err(|e| format!("cannot read {name}: {e}"))?;
         budget = budget.saturating_sub(bytes.len() as u64);
         let xml = String::from_utf8_lossy(&bytes).into_owned();
-        if name == "xl/sharedStrings.xml" {
-            shared = shared_strings(&xml);
-        } else {
-            parts.push((name, xml));
-        }
+        parts.push((name, xml));
     }
-    // Sheets are read in the archive's order; slides the same, which is the slide order.
     let mut out = String::new();
     for (name, xml) in parts {
-        if kind == "spreadsheet" {
-            out.push_str(&format!("=== {name} ===\n"));
-            out.push_str(&sheet_cells(&xml, &shared));
-        } else if kind == "presentation" {
+        if kind == "presentation" {
             out.push_str(&format!("=== {name} ===\n"));
             out.push_str(&xml_text(&xml));
         } else {
@@ -263,9 +256,9 @@ fn xml_text(xml: &str) -> String {
             if !out.is_empty() && !out.ends_with('\n') {
                 out.push('\n');
             }
-        } else if !closing && (name == "w:t" || name == "a:t" || name == "t") {
-            // Element text runs until the matching close tag.
-            if let Some(close) = rest[open + end + 1..].find("</") {
+        } else if !closing && !tag.ends_with('/') && (name == "w:t" || name == "a:t" || name == "t")
+        {
+            if let Some(close) = rest[open + end + 1..].find('<') {
                 let inner = &rest[open + end + 1..open + end + 1 + close];
                 out.push_str(&unescape(inner));
             }
@@ -275,81 +268,38 @@ fn xml_text(xml: &str) -> String {
     out
 }
 
-/// `xl/sharedStrings.xml`: each `<si>` is one pooled string (concatenated `<t>`s).
-fn shared_strings(xml: &str) -> Vec<String> {
-    let mut strings = Vec::new();
-    let mut rest = xml;
-    while let Some(start) = rest.find("<si>") {
-        let end = rest[start..]
-            .find("</si>")
-            .map(|at| start + at)
-            .unwrap_or(rest.len());
-        strings.push(xml_text(&rest[start + 4..end]));
-        rest = &rest[end..];
-    }
-    strings
-}
-
-/// `xl/worksheets/sheetN.xml` as `ref\tvalue` lines, resolving pooled strings.
-fn sheet_cells(xml: &str, shared: &[String]) -> String {
-    let mut out = String::new();
-    let mut rest = xml;
-    while let Some(open) = rest.find("<c ") {
-        let head_end = match rest[open..].find('>') {
-            Some(end) => open + end,
-            None => break,
-        };
-        let head = &rest[open + 3..head_end];
-        let close = rest[head_end..]
-            .find("</c>")
-            .map(|at| head_end + at)
-            .unwrap_or(head_end);
-        let body = &rest[head_end + 1..close];
-        let cell_ref = attr(head, "r");
-        let shared_index = attr(head, "t") == "s";
-        let value = element(body, "v").or_else(|| element(body, "t"));
-        if let Some(value) = value {
-            let shown = if shared_index {
-                value
-                    .trim()
-                    .parse::<usize>()
-                    .ok()
-                    .and_then(|at| shared.get(at).cloned())
-                    .unwrap_or_default()
-            } else {
-                unescape(&value)
+fn unescape(text: &str) -> String {
+    let mut parts = text.split('&');
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let entity = part.split_once(';').and_then(|(code, tail)| {
+            let ch = match code {
+                "lt" => '<',
+                "gt" => '>',
+                "quot" => '"',
+                "apos" => '\'',
+                "amp" => '&',
+                "nbsp" => ' ',
+                _ => {
+                    let n = code.strip_prefix('#')?;
+                    let value = match n.strip_prefix('x') {
+                        Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+                        None => n.parse().ok()?,
+                    };
+                    char::from_u32(value).filter(|c| *c != '\0')?
+                }
             };
-            out.push_str(&format!("{cell_ref}\t{shown}\n"));
+            Some((ch, tail))
+        });
+        if let Some((ch, tail)) = entity {
+            out.push(ch);
+            out.push_str(tail);
+        } else {
+            out.push('&');
+            out.push_str(part);
         }
-        rest = &rest[close..];
     }
     out
-}
-
-/// `name="value"` out of a tag's head.
-fn attr(head: &str, name: &str) -> String {
-    let needle = format!("{name}=\"");
-    let Some(at) = head.find(&needle) else {
-        return String::new();
-    };
-    let rest = &head[at + needle.len()..];
-    rest.split('"').next().unwrap_or("").to_owned()
-}
-
-/// The text of the first `<name>...</name>` in `body`.
-fn element(body: &str, name: &str) -> Option<String> {
-    let open = body.find(&format!("<{name}>"))?;
-    let close = body[open..].find(&format!("</{name}>"))?;
-    Some(body[open + name.len() + 2..open + close].to_owned())
-}
-
-/// The five predefined XML entities.
-fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
 }
 
 #[cfg(test)]
@@ -398,6 +348,12 @@ mod tests {
     }
 
     #[test]
+    fn malformed_nested_text_does_not_repeat_the_remaining_xml() {
+        let xml = format!("{}内容 &amp; 金额</t>", "<t>".repeat(128));
+        assert_eq!(xml_text(&xml), "内容 & 金额");
+    }
+
+    #[test]
     fn a_sheet_resolves_shared_strings() {
         let dir = crate::testing::TempDir::new("doc");
         let path = dir.path().join("b.xlsx");
@@ -417,6 +373,31 @@ mod tests {
         let extracted = extract(&path).unwrap().unwrap();
         assert!(extracted.text.contains("A1\tName"), "{}", extracted.text);
         assert!(extracted.text.contains("B1\tKaelvik"), "{}", extracted.text);
+    }
+
+    #[test]
+    fn a_workbook_by_content_keeps_sheet_names_and_inline_values() {
+        let temp = crate::testing::TempDir::new("sheet");
+        let path = temp.path().join("export.xls");
+        make_zip(
+            &path,
+            &[
+                (
+                    "xl/workbook.xml",
+                    r#"<sheets><sheet name="台账" r:id="rId4"/></sheets>"#,
+                ),
+                (
+                    "xl/_rels/workbook.xml.rels",
+                    r#"<Relationships><Relationship Id="rId4" Target="/xl/worksheets/sheet7.xml"/></Relationships>"#,
+                ),
+                (
+                    "xl/worksheets/sheet7.xml",
+                    r#"<row><c r="A1"/><c r="B1" t="inlineStr"><is><t>&#20013;&#x6587; &amp; &#xFF01;</t></is></c><c r="C1"><f>1+2</f><v>3</v></c></row>"#,
+                ),
+            ],
+        );
+        let text = extract(&path).unwrap().unwrap().text;
+        assert_eq!(text, "=== 台账 ===\nB1\t中文 & ！\nC1\t3\n");
     }
 
     #[test]

@@ -379,7 +379,21 @@ export const en: Messages = {
   "attach.remove": "Remove {name}",
   "composer.attach.badType":
     "{name} is not a picture format that can be attached (png/jpeg/gif/webp) and was not added.",
-  "composer.attach.textTooBig": "{name} is over 256KB and was not added.",
+  "composer.attach.limit": "Up to {n} attachments per message.",
+  "excerpt.encoding": "Encoding",
+  "excerpt.head": "Start",
+  "excerpt.tail": "End",
+  "excerpt.part": "Excerpt",
+  "excerpt.choose": "Select range",
+  "excerpt.prev": "Previous",
+  "excerpt.next": "Next",
+  "excerpt.query": "Search locally in the entire file (case-sensitive)",
+  "excerpt.search": "Find",
+  "excerpt.nextMatch": "Find next",
+  "excerpt.noMatch": "No more matches. Try another search.",
+  "excerpt.loading": "Reading…",
+  "excerpt.range": "Only bytes {start}–{end} of {size} will be attached",
+  "excerpt.use": "Use excerpt",
   "composer.attach.pasted": "pasted picture",
   "composer.attach.reference":
     "Click to insert a reference into the input; the model tells pictures apart by name",
@@ -412,7 +426,15 @@ export const en: Messages = {
   "composer.verify.off.title":
     "Automatic checks are off. Click to turn on; applies to the next turn.",
   "composer.attach.aria": "Attach a picture or file",
-  "composer.attach.title": "Attach a picture or a text file; you can also paste a picture",
+  "composer.attach.title": "Attach a picture, text file or Excel workbook, or paste a picture",
+  "composer.sheet.invalid":
+    "Could not read {name} as a spreadsheet. Save a copy as .xlsx or .csv and try again.",
+  "composer.sheet.limit":
+    "{name} exceeds the spreadsheet limit (64 MB file, 8 MB extracted text). Export just the rows you need.",
+  "composer.sheet.encrypted":
+    "{name} is password protected. Save an unencrypted copy locally first.",
+  "composer.sheet.empty": "{name} has no readable cell values.",
+  "excerpt.sheetRange": "Only bytes {start}–{end} of {size} of the extracted text will be attached",
   "composer.stop": "Stop",
   "composer.pause": "Pause",
   "composer.send": "Send",
@@ -959,7 +981,6 @@ export const en: Messages = {
   "main.workspace.choose": "Choose a project directory first.",
   "main.attach.tooBig": "{name} is over 5MB and was not attached.",
   "main.attach.notText": "{name} is not a text file and was not attached.",
-  "main.attach.tooLong": "{name} was too long; only its first {n} characters were attached.",
   "main.attach.readFail": "{name} could not be read.",
   "main.hooks.max": "At most 20 hooks.",
   "main.hooks.badEvent": "The event is not valid.",
