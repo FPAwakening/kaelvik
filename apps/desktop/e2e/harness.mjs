@@ -325,6 +325,21 @@ export async function launch(box, model, extraEnv = {}, { mockCsvSave = false } 
       clickCount,
     });
   };
+  /** Where real input must go to land on `selector`: its centre, measured again after the pointer has been moved there.
+   *
+   * Moving the pointer makes the renderer finish style and layout work it had left pending — a container query resolves against its container only then — which can move the element out from under coordinates measured a moment earlier. Aiming before pressing means the press is hit-tested where the element now is. */
+  const aim = async (selector, what) => {
+    let point = await centre(selector);
+    if (point === null) throw new Error(`${what}: nothing to hit at ${selector}`);
+    for (let pass = 0; pass < 4; pass += 1) {
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point, button: "none" });
+      const now = await centre(selector);
+      if (now === null) throw new Error(`${what}: nothing to hit at ${selector}`);
+      if (Math.abs(now.x - point.x) < 0.5 && Math.abs(now.y - point.y) < 0.5) return now;
+      point = now;
+    }
+    return point;
+  };
   const KEYCODES = {
     l: { code: 76, key: "l" },
     Enter: { code: 13, key: "Enter", text: "\r" },
@@ -382,26 +397,26 @@ export async function launch(box, model, extraEnv = {}, { mockCsvSave = false } 
     },
     errors,
     /** What a real click at `selector`'s centre would hit: "absent", "collapsed", "offscreen", "covered", or "self" when the element itself (or a child) is what gets it. */
-    hitAt: (selector) =>
-      ev(`(() => {
+    async hitAt(selector) {
+      if ((await ev(`!${selector}`)) === true) return "absent";
+      if ((await centre(selector)) === null) return "collapsed";
+      const point = await aim(selector, "hitAt");
+      return ev(`(() => {
         const el = ${selector};
         if (!el) return "absent";
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) return "collapsed";
-        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const hit = document.elementFromPoint(${point.x}, ${point.y});
         if (hit === null) return "offscreen";
         return el.contains(hit) || hit.contains(el) ? "self" : "covered";
-      })()`),
+      })()`);
+    },
     /** Clicks `selector`'s centre with real input; a covered or off-screen element gets nothing, unlike `.click()` which always fires. */
     async click(selector) {
-      const point = await centre(selector);
-      if (point === null) throw new Error(`click: nothing to hit at ${selector}`);
+      const point = await aim(selector, "click");
       await press(point.x, point.y);
     },
     /** Right-clicks `selector`'s centre with real input, for context menus. */
     async rightClick(selector) {
-      const point = await centre(selector);
-      if (point === null) throw new Error(`rightClick: nothing to hit at ${selector}`);
+      const point = await aim(selector, "rightClick");
       await press(point.x, point.y, "right");
     },
     /** Inserts text at whatever has focus, as real typing would. */
@@ -434,8 +449,7 @@ export async function launch(box, model, extraEnv = {}, { mockCsvSave = false } 
     },
     /** Drags from `selector`'s centre by `dx`,`dy` with a real held button, in steps so hover/resize logic sees the travel. */
     async drag(selector, dx, dy, steps = 6) {
-      const from = await centre(selector);
-      if (from === null) throw new Error(`drag: nothing to hit at ${selector}`);
+      const from = await aim(selector, "drag");
       await send("Input.dispatchMouseEvent", {
         type: "mouseMoved",
         x: from.x,
