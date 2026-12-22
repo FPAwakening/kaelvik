@@ -575,6 +575,9 @@ export function registerCollabIpc(host: Host): void {
       { ask: false, by: account.user?.login || "person" },
       new AbortController().signal,
     );
+    if (result.ok && found.tree.manualReview) {
+      await host.marks.reviewed(found.c.id, "merged");
+    }
     return {
       ok: result.ok,
       message: result.ok
@@ -591,6 +594,7 @@ export function registerCollabIpc(host: Host): void {
     const found = await idleSubagent(id);
     if ("error" in found) return { ok: false, message: found.error };
     await discardSubagent(host.delegateHost(found.c), found.tree, account.user?.login || "person");
+    if (found.tree.manualReview) await host.marks.reviewed(found.c.id, "discarded");
     return { ok: true };
   });
   handle("subagents:prefs", () => host.subagentPrefs.value);

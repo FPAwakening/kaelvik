@@ -30,13 +30,22 @@ describe("the interface language", () => {
   });
 
   it("starts in Chinese and changes as soon as another is picked", async () => {
-    assert.deepEqual(await nav(), ["工作台", "会话", "扩展市场", "定时任务", "用量洞察", "设置"]);
+    assert.deepEqual(await nav(), [
+      "工作台",
+      "会话",
+      "多模型会议",
+      "扩展市场",
+      "定时任务",
+      "用量洞察",
+      "设置",
+    ]);
     await app.ev(`document.querySelector('.bar .icon-btn').click()`);
     await app.until(`!!document.querySelector(".pop.on")`);
     await pick("English");
     assert.deepEqual(await nav(), [
       "Home",
       "Session",
+      "Model meetings",
       "Extensions",
       "Scheduled tasks",
       "Insights",
@@ -47,13 +56,22 @@ describe("the interface language", () => {
     assert.deepEqual(await nav(), [
       "ホーム",
       "セッション",
+      "マルチモデル会議",
       "拡張機能",
       "スケジュール",
       "インサイト",
       "設定",
     ]);
     await pick("한국어");
-    assert.deepEqual(await nav(), ["홈", "세션", "확장 마켓", "예약 작업", "인사이트", "설정"]);
+    assert.deepEqual(await nav(), [
+      "홈",
+      "세션",
+      "다중 모델 회의",
+      "확장 마켓",
+      "예약 작업",
+      "인사이트",
+      "설정",
+    ]);
   });
 
   it("keeps the choice when the app is started again", async () => {
@@ -63,6 +81,7 @@ describe("the interface language", () => {
     assert.deepEqual(await nav(), [
       "Home",
       "Session",
+      "Model meetings",
       "Extensions",
       "Scheduled tasks",
       "Insights",

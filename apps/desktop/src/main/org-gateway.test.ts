@@ -34,6 +34,44 @@ describe("refreshGateway", () => {
     delete process.env.KAELVIK_SERVER_URL;
   });
 
+  it("scopes an explicit meeting choice and its output budget to one gateway client", async () => {
+    process.env.KAELVIK_SERVER_URL = "https://cp.example";
+    const gateway = createOrgGateway(host());
+    const rates = { inputPrice: 1, outputPrice: 2, contextTokens: 32000 };
+    gateway.state.orgModel = {
+      model: "default",
+      contextTokens: 128000,
+      models: [
+        { id: "default", name: "Main", ...rates },
+        { id: "secondary", name: "Review", ...rates },
+      ],
+    };
+    const requests: { model: string; max_tokens?: number }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      requests.push(JSON.parse(String(init.body)));
+      return new Response(
+        'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+      );
+    });
+    expect(gateway.model(undefined, "private")).toBeUndefined();
+    for (const model of [gateway.model(undefined, "secondary", 640), gateway.model()]) {
+      if (!model) throw new Error("Expected a gateway client");
+      const response = [];
+      for await (const event of model.stream(
+        { system: "", messages: [], tools: [] },
+        new AbortController().signal,
+      ))
+        response.push(event.type);
+      expect(response.at(-1)).toBe("finish");
+    }
+    expect(requests[0]).toMatchObject({ model: "secondary", max_tokens: 640 });
+    expect(requests[1]?.model).toBe("default");
+    expect(requests[1]?.max_tokens).toBeUndefined();
+    gateway.state.orgModel = undefined;
+    gateway.state.orgRestricted = true;
+    expect(gateway.model(undefined, "secondary")).toBeUndefined();
+  });
+
   it("keeps the last answer through a network failure instead of falling open", async () => {
     process.env.KAELVIK_SERVER_URL = "https://cp.example";
     const gateway = createOrgGateway(host());

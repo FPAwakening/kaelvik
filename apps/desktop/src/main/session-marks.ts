@@ -8,6 +8,7 @@ export interface SessionMark {
   title?: string;
   pinned?: boolean;
   archived?: boolean;
+  meetingReview?: "merged" | "discarded";
 }
 
 /** Kept in the app's data folder, beside the conversation store; nothing in it is secret. */
@@ -31,6 +32,12 @@ export class SessionMarks {
 
   async all(): Promise<Record<string, SessionMark>> {
     return { ...(await this.load()) };
+  }
+
+  async reviewed(id: string, decision: "merged" | "discarded"): Promise<void> {
+    const marks = await this.load();
+    marks[id] = { ...marks[id], meetingReview: decision };
+    await this.save();
   }
 
   /** Changes what is given; an empty title goes back to the conversation's own. */

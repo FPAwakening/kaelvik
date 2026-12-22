@@ -73,6 +73,7 @@ export function subagentTool(agents: readonly AgentSpec[]): ToolDefinition {
 }
 
 export interface SubagentOptions {
+  budget?: () => Promise<string | undefined>;
   /** The model the subagent runs on, and the name to show for it. */
   model: () => { client: ModelClient; name: string };
   platform: string;
@@ -139,6 +140,7 @@ export async function work(
     maxTurns: MAX_TURNS,
     signal,
     context: { maxInputTokens: options.maxInputTokens },
+    ...(options.budget === undefined ? {} : { budget: options.budget }),
     ...(extra.verify === undefined ? {} : { verify: extra.verify }),
   })) {
     if (event.type === "verify") {
@@ -184,6 +186,7 @@ export async function work(
     subagent: {
       model: name,
       steps,
+      ...(failure === undefined ? {} : { incomplete: true }),
       ...usage,
       ...(verification === undefined ? {} : { verification }),
     },

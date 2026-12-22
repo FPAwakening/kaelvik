@@ -75,6 +75,8 @@ import { t } from "./i18n.js";
 import { installLegacyEnvAliases } from "./legacy-env.js";
 import { LinkedDirs } from "./linked.js";
 import { createMcpServers } from "./mcp-servers.js";
+import { registerMeetingIpc } from "./meeting-ipc.js";
+import { hasMeetingPlan } from "./meeting-turn.js";
 import { createOrgGateway } from "./org-gateway.js";
 import { registerOrgIpc } from "./org-ipc.js";
 import { createOrgSync } from "./org-sync.js";
@@ -1099,7 +1101,7 @@ async function createConversation(
     full: Promise.resolve(),
     running: undefined,
     queue: [],
-    flow: { ...FREE },
+    flow: { ...FREE, mode: from && hasMeetingPlan(from.messages) ? "plan" : "agent" },
     step: undefined,
     session: from,
     stored: (from?.messages.length ?? 0) + (older?.count ?? 0),
@@ -1550,6 +1552,7 @@ registerSessionIpc(host);
 registerCollabIpc(host);
 startScheduleTicker(host);
 registerOrgIpc(host);
+registerMeetingIpc(host, model);
 registerSettingsIpc(host);
 registerWorkspaceIpc(host);
 registerPanelIpc(settings);

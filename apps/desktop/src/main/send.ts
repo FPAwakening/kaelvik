@@ -71,6 +71,7 @@ import { type Conversation, emit, ownerOf, type Queued, runForProject } from "./
 import { t } from "./i18n.js";
 import type { LinkedDirs } from "./linked.js";
 import type { Market } from "./market.js";
+import { hasMeetingPlan, type MeetingTurn, runMeetingChild } from "./meeting-turn.js";
 import { readMentions, refusedNotice } from "./mentions.js";
 import type { PolicySync } from "./policy-sync.js";
 import { RunMeter } from "./run-meter.js";
@@ -147,7 +148,7 @@ export interface SendDeps {
   usageLedger: UsageLedger;
   /** Files a finished run's tokens into the app-wide total. */
   recordUsage: (added: Usage) => void;
-  model: (effort?: "low" | "medium" | "high") => ModelClient | undefined;
+  model: (effort?: "low" | "medium" | "high", modelId?: string) => ModelClient | undefined;
   clientFor: (
     profile: Pick<
       ModelProfile,
@@ -229,7 +230,12 @@ export interface SendDeps {
 /** The conversation's main loop, created once with what it needs from the main process. */
 export function createSend(
   deps: SendDeps,
-): (c: Conversation, text: string, attachments?: Attachment[]) => Promise<void> {
+): (
+  c: Conversation,
+  text: string,
+  attachments?: Attachment[],
+  meeting?: MeetingTurn,
+) => Promise<void> {
   const {
     account,
     policySync,
@@ -314,7 +320,17 @@ export function createSend(
     return { role: "user", content, ...(images.length === 0 ? {} : { images }) };
   };
 
-  const turn = async (c: Conversation, text: string, attachments: Attachment[]): Promise<void> => {
+  const turn = async (
+    c: Conversation,
+    text: string,
+    attachments: Attachment[],
+    meeting?: MeetingTurn,
+  ): Promise<void> => {
+    const tell: SendDeps["tell"] = (current, event) => {
+      if (meeting && event.type === "run_end") meeting.end = event;
+      deps.tell(current, event);
+    };
+    const child = meeting?.mode === "read" || meeting?.mode === "write" ? meeting.mode : undefined;
     // Read once: the snapshot stands for the whole run.
     const policy = deps.policy();
     const orgModel = deps.orgModel();
@@ -351,7 +367,8 @@ export function createSend(
     const images = attachments.flatMap((item) =>
       item.kind === "image" ? [{ mediaType: item.mediaType, data: item.data }] : [],
     );
-    const raw = model(c.effort);
+    const selected = meeting?.modelId;
+    const raw = model(c.effort, selected);
     if (c.running !== undefined) {
       // What was attached waits with the message and goes out with it.
       c.queue.push({ id: randomUUID(), text, attachments });
@@ -394,7 +411,12 @@ export function createSend(
       return;
     }
     const relayed = orgModel !== undefined && account.token !== undefined;
-    const main = relayed ? (gatewayModel() ?? { name: orgModel.model }) : settings.profile("main");
+    const main = relayed
+      ? (orgModel.models.find((item) => item.id === selected) ??
+        gatewayModel() ?? { name: orgModel.model, contextTokens: orgModel.contextTokens })
+      : selected
+        ? settings.byId(selected)
+        : settings.profile("main");
     if (images.length > 0 && !relayed && settings.profile("main")?.vision !== true) {
       tell(c, {
         type: "run_end",
@@ -505,9 +527,10 @@ ${context.join("\n\n")}
       const client = guarded(raw, main);
       let chosen = client;
       let ran = main;
-      let window = contextWindow();
+      let window = main?.contextTokens ?? contextWindow();
       const quick = settings.profile("quick");
       if (
+        !meeting &&
         settings.auto &&
         quick !== undefined &&
         // Pictures go to the main model, which is the one marked as able to see.
@@ -553,8 +576,12 @@ ${context.join("\n\n")}
         }
       }
       const commands = await loadCommands(extensionDirs("commands", c.project));
-      text = expandCommand(text, commands);
-      const first = await compose(c, text, attachments, controller.signal);
+      if (!meeting) text = expandCommand(text, commands);
+      const first: UserMessage & { meetingPlan?: true; meetingTask?: string } = meeting
+        ? { role: "user", content: text, meetingTask: meeting.taskId }
+        : await compose(c, text, attachments, controller.signal);
+      if (meeting?.mode === "plan" || (c.flow.mode === "plan" && hasMeetingPlan(c.history)))
+        first.meetingPlan = true;
       const messages: Message[] = [
         ...c.history,
         // A stop hook's continuation is the machine talking, not the person:
@@ -690,6 +717,7 @@ ${context.join("\n\n")}
       const withVisualChecks = (inner: ToolGateway): ToolGateway =>
         visual === undefined ? inner : withVisual(inner, visual, browser);
       const subagentOptions: SubagentOptions = {
+        ...(child && budget ? { budget } : {}),
         // Investigations go to the model given that job; under the organization's gateway there is only the one.
         model: () => {
           const profile = settings.profile("explore");
@@ -723,15 +751,18 @@ ${context.join("\n\n")}
               inner,
               subagentOptions,
               // The person's or organization's hooks see a subagent's calls as they see the conversation's.
-              delegateHost(c, (gateway, root) =>
-                withHooks(
-                  withDemask(
-                    withLayeredConventions(gateway, root, undefined, conventionLayers),
-                    c.redactor,
+              {
+                ...delegateHost(c, (gateway, root) =>
+                  withHooks(
+                    withDemask(
+                      withLayeredConventions(gateway, root, undefined, conventionLayers),
+                      c.redactor,
+                    ),
+                    { ...hookOptions, cwd: root },
                   ),
-                  { ...hookOptions, cwd: root },
                 ),
-              ),
+                manualReview: child === "write",
+              },
               agents,
             )
           : inner;
@@ -855,44 +886,54 @@ ${context.join("\n\n")}
           linkedDirs: linkedDirs.of(c.project).filter((dir) => existsSync(dir)),
         }) + skillsPrompt(skills);
       const summary = summaryModel();
-      const fallbacks = fallbackModels(c.effort).map(({ client, profile }) =>
+      const fallbacks = (selected ? [] : fallbackModels(c.effort)).map(({ client, profile }) =>
         guarded(client, profile),
       );
-      for await (const event of runAgent({
-        model: chosen,
-        tools,
-        // What holds for this run only goes last, after everything requests share.
-        system:
-          base +
-          standardsPrompt() +
-          rolePrompt() +
-          flowPrompt(c) +
-          environmentPrompt({ root: c.root }),
-        messages,
-        signal: controller.signal,
-        interrupt: steering,
-        // One task may need many exchanges before it is done; still bounded so a
-        // runaway loop ends rather than spending forever.
-        maxTurns: 100,
-        context: { maxInputTokens: window },
-        // Looking does not interfere with looking: reads, searches and investigations may overlap.
-        // So do writable subagents: each works in a worktree of its own.
-        parallel: (call) => LOOKING.has(call.name) || runsApart(call, agents),
-        ...(summary === undefined
-          ? {}
-          : { summaryModel: guarded(summary, settings.profile("summary")) }),
-        fallbacks,
-        ...(session.checkpoint === undefined ? {} : { checkpoint: session.checkpoint }),
-        ...(verify === undefined ? {} : { verify }),
-        ...(budget === undefined ? {} : { budget }),
-        beforeCompaction: async (hookSignal) => {
-          // Compaction can squeeze the injected layers out of what the model
-          // sees: forgotten here, they re-enter with the next file they govern.
-          c.conventionLayers?.clear();
-          await runEventHooks("pre_compact", {}, hookOptions, hookSignal);
-        },
-        incoming,
-      })) {
+      const events = child
+        ? runMeetingChild(
+            child,
+            text,
+            messages,
+            tools,
+            controller.signal,
+            (value) => guard.redactor.mask(value, guard.internalDomains()).text,
+          )
+        : runAgent({
+            model: chosen,
+            tools,
+            // What holds for this run only goes last, after everything requests share.
+            system:
+              base +
+              standardsPrompt() +
+              rolePrompt() +
+              flowPrompt(c) +
+              environmentPrompt({ root: c.root }),
+            messages,
+            signal: controller.signal,
+            interrupt: steering,
+            // One task may need many exchanges before it is done; still bounded so a
+            // runaway loop ends rather than spending forever.
+            maxTurns: 100,
+            context: { maxInputTokens: window },
+            // Looking does not interfere with looking: reads, searches and investigations may overlap.
+            // So do writable subagents: each works in a worktree of its own.
+            parallel: (call) => LOOKING.has(call.name) || runsApart(call, agents),
+            ...(summary === undefined
+              ? {}
+              : { summaryModel: guarded(summary, settings.profile("summary")) }),
+            fallbacks,
+            ...(session.checkpoint === undefined ? {} : { checkpoint: session.checkpoint }),
+            ...(verify === undefined ? {} : { verify }),
+            ...(budget === undefined ? {} : { budget }),
+            beforeCompaction: async (hookSignal) => {
+              // Compaction can squeeze the injected layers out of what the model
+              // sees: forgotten here, they re-enter with the next file they govern.
+              c.conventionLayers?.clear();
+              await runEventHooks("pre_compact", {}, hookOptions, hookSignal);
+            },
+            incoming,
+          });
+      for await (const event of events) {
         meter.observe(event);
         if (event.type === "run_end") endReason = event.reason;
         // Stored after every turn as well as at the end, so closing the window
@@ -951,6 +992,7 @@ ${context.join("\n\n")}
       // or failed on its own, and never twice in a row.
       const stopOutcomes = await runEventHooks("stop", {}, hookOptions).catch(() => []);
       if (
+        !meeting &&
         endReason === "completed" &&
         !hookContinuation &&
         c.retryWrite === undefined &&
@@ -1015,21 +1057,24 @@ If it points out something unfinished, finish that now; if the work is done, say
     c: Conversation,
     text: string,
     attachments: Attachment[] = [],
+    meeting?: MeetingTurn,
   ): Promise<void> => {
     try {
       // The run answers to its conversation's project wherever the window has
       // moved since: policy buckets, the gateway's project header and the
       // standards in the system prompt all key off this scope.
-      await runForProject(c.project, () => turn(c, text, attachments));
+      await runForProject(c.project, () => turn(c, text, attachments, meeting));
     } catch (error) {
       console.error("send failed:", error);
-      tell(c, {
+      const failure: NonNullable<MeetingTurn["end"]> = {
         type: "run_end",
         reason: "error",
         messages: c.history,
         usage: emptyUsage(),
         error: error instanceof Error ? error.message : String(error),
-      });
+      };
+      if (meeting) meeting.end = failure;
+      tell(c, failure);
     }
   };
 

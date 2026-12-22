@@ -28,6 +28,17 @@ describe("session marks", () => {
     await marks.set("a", { pinned: false, title: "" });
     expect(await marks.all()).toEqual({});
   });
+
+  it("keeps a meeting review on reopen without accepting it in editable marks", async () => {
+    const file = join(dir, "marks.json");
+    const marks = new SessionMarks(file);
+    await marks.reviewed("a", "discarded");
+    await marks.set("a", { meetingReview: "merged", pinned: true });
+    expect((await new SessionMarks(file).all()).a).toEqual({
+      meetingReview: "discarded",
+      pinned: true,
+    });
+  });
 });
 
 describe("conversation export", () => {

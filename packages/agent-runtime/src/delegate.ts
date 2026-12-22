@@ -127,6 +127,7 @@ export interface WritableFork {
 /** What the host provides for writable subagents. */
 export interface DelegateHost {
   trees: SubagentTrees;
+  manualReview?: boolean;
   /** The conversation the subagents belong to. */
   session: string;
   /** The workspace the conversation works in; merges land here. */
@@ -503,7 +504,7 @@ export function withDelegate(
     let tree: SubagentTree;
     let fork: WritableFork;
     try {
-      tree = await host.trees.create(host.workspace, host.session, id, title);
+      tree = await host.trees.create(host.workspace, host.session, id, title, host.manualReview);
     } catch (error) {
       running.delete(id);
       const message = error instanceof Error ? error.message : String(error);
@@ -607,11 +608,15 @@ export function withDelegate(
     );
     await host.trees
       .note(id, {
-        report: outcome.content,
+        report: tree.manualReview ? "" : outcome.content,
         ...(report === undefined ? {} : { verification: shortVerification(report) }),
       })
       .catch(() => undefined);
-    if (host.autoMerge?.() === true && (report === undefined || report.status === "passed")) {
+    if (
+      !tree.manualReview &&
+      host.autoMerge?.() === true &&
+      (report === undefined || report.status === "passed")
+    ) {
       // Every write the merge makes would be auto-approved anyway; merge now so
       // the agent does not redo the same work in the main line. Its state is
       // reported from inside the merge.
@@ -634,6 +639,7 @@ export function withDelegate(
         ...(report === undefined ? {} : { verification: shortVerification(report) }),
       }),
     );
+    if (tree.manualReview) return { ...outcome, details };
     return {
       content: `[delegate ${id} · worktree branch ${tree.branch}]\n${outcome.content}\n\nChanged files (${changes.length}), NOT yet in the workspace:\n${describeChanges(changes)}${describeVerification(report)}\n\nTo bring them in call subagent_merge with id "${id}" (the person may be asked to confirm; clashing files are reported, never overwritten), or subagent_discard to throw them away.`,
       isError: false,
@@ -672,6 +678,10 @@ export function withDelegate(
           };
         }
         if (running.has(tree.id)) return { content: `${tree.id} is still working.`, isError: true };
+        if (tree.manualReview) {
+          host.record(tree.id, "refused", call.name);
+          return { content: "Only the person can merge or discard this worktree.", isError: true };
+        }
         if (call.name === DISCARD_TOOL.name) {
           await discardSubagent(host, tree);
           return { content: `Discarded ${tree.id}; its worktree was removed.`, isError: false };

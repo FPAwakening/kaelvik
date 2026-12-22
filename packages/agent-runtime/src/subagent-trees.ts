@@ -8,6 +8,7 @@ import { basename, join, relative, sep } from "node:path";
 /** A writable subagent's own checkout: a git worktree outside the project, on a branch of its own. */
 export interface SubagentTree {
   id: string;
+  manualReview?: true;
   /** The conversation that started it. */
   session: string;
   title: string;
@@ -249,6 +250,7 @@ export class SubagentTrees {
     session: string,
     id: string,
     title: string,
+    manualReview = false,
   ): Promise<SubagentTree> {
     const git = await this.#git(workspace);
     let top: string;
@@ -299,6 +301,7 @@ export class SubagentTrees {
     const inside = relative(top, workspace);
     const entry: SubagentTree = {
       id,
+      ...(manualReview ? { manualReview: true } : {}),
       session,
       title,
       workspace,

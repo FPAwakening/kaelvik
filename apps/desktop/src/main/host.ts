@@ -17,6 +17,8 @@ import type {
 import type { Account } from "./account.js";
 import type { Conversation, Queued, WindowContext } from "./context.js";
 import type { LinkedDirs } from "./linked.js";
+import type { MeetingTurn } from "./meeting-turn.js";
+import type { OrgModel } from "./org-gateway.js";
 import type { PermissionStore } from "./permissions.js";
 import type { PolicySync } from "./policy-sync.js";
 import type { Schedules } from "./schedules.js";
@@ -28,12 +30,7 @@ import type { UsageLedger } from "./usage-ledger.js";
 import type { VerifyStore } from "./verify-settings.js";
 import type { Worktree, Worktrees } from "./worktrees.js";
 
-/** The models the signed-in organization offers for this project. */
-export interface OrgModel {
-  model: string;
-  contextTokens: number;
-  models: { id: string; name: string; inputPrice: number; outputPrice: number }[];
-}
+export type { OrgModel } from "./org-gateway.js";
 
 /**
  * The application services the IPC domain modules reach. index.ts builds one
@@ -107,7 +104,12 @@ export interface Host {
   serially<T>(task: () => Promise<T>): Promise<T>;
   atStake(here: WindowContext): Conversation[];
   busy(c: Conversation): Promise<boolean>;
-  send(c: Conversation, text: string, attachments?: Attachment[]): Promise<void>;
+  send(
+    c: Conversation,
+    text: string,
+    attachments?: Attachment[],
+    meeting?: MeetingTurn,
+  ): Promise<void>;
   tell(c: Conversation, event: SessionEvent): void;
   applyFlow(c: Conversation): Promise<void>;
   flowState(c?: Conversation): FlowState;

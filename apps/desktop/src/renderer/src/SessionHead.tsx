@@ -18,6 +18,7 @@ export function SessionHead({
   items,
   contextUsed,
   sessionId,
+  onMeeting,
   sessionTitle,
   onRenamed,
   worktree,
@@ -32,6 +33,7 @@ export function SessionHead({
   items: State["items"];
   contextUsed: number;
   sessionId: string | undefined;
+  onMeeting?: (() => void) | undefined;
   sessionTitle: string | undefined;
   onRenamed: (() => void) | undefined;
   worktree: WorktreeInfo | null;
@@ -74,6 +76,12 @@ export function SessionHead({
   return (
     <div className="chat-head">
       <h1 className="clip">{project ?? projectName(workspace)}</h1>
+      {onMeeting && (
+        <button type="button" className="btn" data-meet="return-meeting" onClick={onMeeting}>
+          <Icon name="meetings" />
+          {t("meet.minutes")}
+        </button>
+      )}
       {sessionId !== undefined &&
         (editingTitle !== undefined ? (
           <input

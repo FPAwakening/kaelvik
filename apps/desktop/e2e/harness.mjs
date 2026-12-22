@@ -105,7 +105,14 @@ export async function startModel(reply) {
         ],
       });
     });
-    send({ choices: [{ delta: {}, finish_reason: calls.length > 0 ? "tool_calls" : "stop" }] });
+    send({
+      choices: [
+        {
+          delta: {},
+          finish_reason: turn.finishReason ?? (calls.length > 0 ? "tool_calls" : "stop"),
+        },
+      ],
+    });
     send({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } });
     response.end("data: [DONE]\n\n");
   });
@@ -118,7 +125,7 @@ export async function startModel(reply) {
 }
 
 /** The pages of the sidebar, in order, as the tests name them. */
-const NAV = ["工作台", "会话", "扩展市场", "用量洞察", "设置"];
+const NAV = ["工作台", "会话", "多模型会议", "扩展市场", "定时任务", "用量洞察", "设置"];
 
 /** The usual two-step script: what to do first, then what to say once the tools have answered. */
 export function steps(...turns) {

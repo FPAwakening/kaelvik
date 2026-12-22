@@ -133,6 +133,7 @@ function setup(
   model: ModelClient,
   options: {
     max?: number;
+    manualReview?: boolean;
     parentTools?: ToolGateway;
     /** Verification each subagent runs in its own worktree. */
     verify?: Partial<VerifySettings>;
@@ -146,6 +147,8 @@ function setup(
     session: "s1",
     workspace: repo,
     max: () => options.max ?? 3,
+    manualReview: options.manualReview ?? false,
+    autoMerge: () => options.manualReview === true,
     async fork(tree) {
       const child = new CoreGateway({
         binary: BINARY,
@@ -206,6 +209,27 @@ const records = () =>
 const idOf = (text: string) => /\[delegate (sa-[0-9a-f]{8})/.exec(text)?.[1] as string;
 
 describe("writable subagents", () => {
+  it("keeps a manually reviewed worktree isolated even in auto mode and on reopen", async () => {
+    const model = scripted({
+      check: (turn) =>
+        turn === 1
+          ? acting(toolCall("file_write", { path: "meeting.txt", content: "draft" }))
+          : done("Ready for review."),
+    });
+    const original = setup(model, { manualReview: true });
+    const result = await original.invoke("delegate", { task: "check" });
+    expect(result.content).toBe("Ready for review.");
+    expect(views.at(-1)?.state).toBe("ready");
+    const reopened = setup(model);
+    const [tree] = await reopened.trees.list("s1");
+    expect(tree?.manualReview).toBe(true);
+    for (const name of ["subagent_merge", "subagent_discard"]) {
+      expect((await reopened.invoke(name, { id: tree?.id })).isError).toBe(true);
+    }
+    expect(existsSync(join(repo, "meeting.txt"))).toBe(false);
+    expect(readFileSync(join(tree?.root ?? "", "meeting.txt"), "utf8")).toBe("draft");
+  });
+
   it("are offered only where the conversation can write, beside its other tools", async () => {
     const { tools } = setup(scripted({}));
     const names = (await tools.list()).map((tool) => tool.name);

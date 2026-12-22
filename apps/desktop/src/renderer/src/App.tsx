@@ -23,6 +23,7 @@ import { Insights } from "./Insights.js";
 import { useLocale, useT } from "./i18n.js";
 import { ACCENTS, MODES, useLook } from "./look.js";
 import { Market } from "./Market.js";
+import { Meetings } from "./Meetings.js";
 import { Palette, type PaletteItem } from "./Palette.js";
 import { middleClip, ProjectSwitcher } from "./ProjectSwitcher.js";
 import { setPref, usePrefs } from "./prefs.js";
@@ -33,7 +34,7 @@ import { SessionList } from "./SessionList.js";
 import { SETTING_GROUPS, Settings } from "./Settings.js";
 import { Backdrop, menuSpot, RowMenu, type Spot } from "./ui.js";
 
-type View = "home" | "session" | "settings" | "market" | "insights" | "schedules";
+type View = "home" | "session" | "settings" | "market" | "insights" | "schedules" | "meetings";
 
 const NO_STATS: Stats = {
   usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 },
@@ -111,6 +112,8 @@ export function App() {
   /** How many messages of the opened conversation come before `initial` and have not been fetched. */
   const [earlier, setEarlier] = useState(0);
   const [activeSessionId, setActiveSessionId] = useState<string>();
+  const [meetingSource, setMeetingSource] = useState<string>();
+  const [linkedSession, setLinkedSession] = useState<string>();
   const [windowBlurred, setWindowBlurred] = useState(false);
   const [handoff, setHandoff] = useState<{ id: number; text: string }>();
 
@@ -189,7 +192,8 @@ export function App() {
     return () => unsubscribe();
   }, [refreshStats]);
 
-  const open = (next: View) => {
+  const open = (next: View, fromSession?: string) => {
+    setMeetingSource(fromSession);
     setView(next);
     refreshStats();
   };
@@ -460,6 +464,13 @@ export function App() {
       run: () => open("home"),
     },
     {
+      id: "meetings",
+      group: t("app.pal.ops"),
+      label: t("nav.meetings"),
+      words: t("nav.meetings"),
+      run: () => open("meetings"),
+    },
+    {
       id: "schedules",
       group: t("app.pal.ops"),
       label: t("nav.schedules"),
@@ -613,6 +624,16 @@ export function App() {
             <Icon name="chat" />
             <span>{t("nav.session")}</span>
             {stats.pending > 0 && <span className="count">{stats.pending}</span>}
+          </button>
+          <button
+            type="button"
+            data-nav="meetings"
+            title={t("nav.meetings")}
+            aria-current={view === "meetings"}
+            onClick={() => open("meetings")}
+          >
+            <Icon name="meetings" />
+            <span>{t("nav.meetings")}</span>
           </button>
           <button type="button" aria-current={view === "market"} onClick={() => open("market")}>
             <Icon name="grid" />
@@ -970,6 +991,19 @@ export function App() {
         )}
         {view === "insights" && <Insights />}
         {view === "schedules" && <Schedules />}
+        {view === "meetings" && (
+          <Meetings
+            key={JSON.stringify([info.workspace, auth.user?.login])}
+            info={info}
+            fromSession={meetingSource}
+            onSession={(id) => {
+              setLinkedSession(id);
+              void openSession(id);
+            }}
+            onProject={chooseProject}
+            onSettings={() => open("settings")}
+          />
+        )}
         {view === "market" && (
           <Market onChanged={() => void window.kaelvik.activeExtensions().then(setExtensions)} />
         )}
@@ -1023,6 +1057,13 @@ export function App() {
                   projectName(info.workspace))
             }
             sessionId={activeSessionId}
+            onMeeting={
+              activeSessionId &&
+              (activeSessionId === linkedSession ||
+                initial.some((m) => m.role === "user" && "meetingTask" in m))
+                ? () => open("meetings", activeSessionId)
+                : undefined
+            }
             sessionTitle={sessions.find((item) => item.id === activeSessionId)?.title}
             onRenamed={refreshStats}
             loading={opening !== undefined}

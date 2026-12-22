@@ -30,11 +30,13 @@ describe("the first start on a new data directory", () => {
     app = await launch(box, model);
     await app.say("第一句话");
     await app.until(replied);
+    await app.open("多模型会议");
+    await app.until(`!!document.querySelector("[data-meet=direct]")`);
     if (process.platform === "win32") {
       // Elsewhere the credential store holds the wrapper at once and there is nothing to outrun.
       assert.ok(
         !existsSync(join(box.data, "conversations.key")),
-        "the exchange finished while the key was still on its way to the disk",
+        "the exchange finished and the meetings opened while the key was still on its way to the disk",
       );
       assert.ok(Date.now() - started < 9000, "the window did not wait for the key");
     }

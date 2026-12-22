@@ -18,6 +18,7 @@ import type {
   PolicyDlp,
   ProtectedPath,
 } from "@kaelvik/protocol";
+import type { Meeting, MeetingRequest, MeetingView } from "./meetings.js";
 import type { SkillDraft, SkillExport } from "./skill-source.js";
 
 /** Which slice of recorded usage a total covers. */
@@ -998,6 +999,10 @@ export interface Bridge {
   runnerTasks(): Promise<{ tasks: RunnerTaskView[]; error?: string }>;
   /** Takes over one runner task into a new worktree and conversation. */
   takeoverRunnerTask(id: string): Promise<{ ok: boolean; message: string; id?: string }>;
+  /** The project's meetings (ADR 0138), with the models and target a follow-up can use. */
+  meetingView(project: string): Promise<MeetingView>;
+  /** Applies one change to a meeting. Rejects when it was made against an older revision. */
+  meeting(request: MeetingRequest): Promise<Meeting>;
   /** The workspace's timed tasks, and which list they came from. */
   schedules(): Promise<SchedulesView>;
   /** Adds a timed task. Rejects an empty prompt or a cron that never fires. */

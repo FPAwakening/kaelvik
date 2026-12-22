@@ -286,11 +286,21 @@ export function createOrgGateway(host: OrgGatewayHost) {
   }
 
   /** The model this conversation's next request goes to; `effort` overrides the profile's own. */
-  function model(effort?: "low" | "medium" | "high"): ModelClient | undefined {
+  function model(
+    effort?: "low" | "medium" | "high",
+    modelId?: string,
+    maxOutputTokens?: number,
+  ): ModelClient | undefined {
     if (state.orgModel !== undefined && host.account.token !== undefined) {
       const gatewayUrl = `${(process.env.KAELVIK_SERVER_URL ?? "").replace(/\/+$/, "")}/v1/llm`;
       // Names the gateway model the person picked; the control plane decides whether they may use it.
-      const chosen = gatewayModel()?.id ?? state.orgModel.model;
+      const selected =
+        modelId === undefined || gatewayModel()?.id === modelId
+          ? gatewayModel()
+          : state.orgModel.models.find((item) => item.id === modelId);
+      if (!selected) return undefined;
+      const chosen = selected.id;
+      const limit = maxOutputTokens === undefined ? {} : { maxOutputTokens };
       const headers = {
         authorization: `Bearer ${host.account.token}`,
         "accept-language": currentLocale(),
@@ -298,8 +308,9 @@ export function createOrgGateway(host: OrgGatewayHost) {
       };
       // A model the upstream speaks the Messages protocol for is asked in it:
       // the relay passes the native cache breakpoints and signed thinking through.
-      if (gatewayModel()?.protocol === "anthropic") {
+      if (selected.protocol === "anthropic") {
         return createAnthropicClient({
+          ...limit,
           baseUrl: gatewayUrl,
           model: chosen,
           ...(effort === undefined ? {} : { effort }),
@@ -308,6 +319,7 @@ export function createOrgGateway(host: OrgGatewayHost) {
         });
       }
       return createOpenAiCompatibleClient({
+        ...limit,
         baseUrl: gatewayUrl,
         model: chosen,
         ...(effort === undefined ? {} : { effort }),
@@ -318,10 +330,22 @@ export function createOrgGateway(host: OrgGatewayHost) {
     // A restricted project never falls back to a model of the person's own while
     // they are signed in: the gateway's answer covers outside models too.
     if (state.orgRestricted && host.account.token !== undefined) return undefined;
-    const profile = host.settings.profile("main");
+    const profile =
+      modelId === undefined ? host.settings.profile("main") : host.settings.byId(modelId);
     return profile === undefined
       ? undefined
-      : clientFor(effort === undefined ? profile : { ...profile, effort });
+      : clientFor({
+          ...profile,
+          ...(effort === undefined ? {} : { effort }),
+          ...(maxOutputTokens === undefined
+            ? {}
+            : {
+                maxOutputTokens: Math.min(
+                  maxOutputTokens,
+                  profile.maxOutputTokens ?? maxOutputTokens,
+                ),
+              }),
+        });
   }
 
   /** Backup models the run moves to when the main one keeps failing; an organization's gateway covers its own outages. */
