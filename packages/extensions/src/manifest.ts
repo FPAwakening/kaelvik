@@ -124,6 +124,13 @@ function checkManifest<T extends UnsignedManifest>(
       errors.push(et("ext.schema.permission", { type: manifest.type, permission }));
     }
   }
+  if (
+    manifest.type === "integration" &&
+    (manifest.id !== "kaelvik.magpie" || !manifest.permissions.includes("integration.magpie"))
+  )
+    errors.push(
+      et("ext.schema.permission", { type: manifest.type, permission: "integration.magpie" }),
+    );
   const paths = new Set<string>();
   let total = 0;
   for (const file of manifest.files) {
@@ -201,6 +208,12 @@ export function tokenValueProblem(value: string): string | undefined {
 const ENTRY_SCHEMAS: Partial<Record<ExtensionType, JsonSchema>> = {
   "hero-card": HERO_CARD_SCHEMA,
   theme: THEME_SCHEMA,
+  integration: {
+    type: "object",
+    required: ["adapter"],
+    properties: { adapter: { type: "string", enum: ["magpie"] } },
+    additionalProperties: false,
+  },
   mcp: MCP_SCHEMA,
   sop: SOP_SCHEMA,
 };

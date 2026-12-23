@@ -11,11 +11,12 @@ import type {
 } from "../../shared.js";
 import { Icon } from "./Icon.js";
 import { useLocale, useT } from "./i18n.js";
+import { MagpiePanel } from "./MagpiePanel.js";
 import { MarketSources } from "./MarketSources.js";
 
 type ExtensionTypeName = keyof MarketState["points"];
 
-type Tab = "browse" | "installed" | "sources";
+type Tab = "browse" | "installed" | "updates" | "logs" | "sources";
 
 const STATUS: Record<InstalledView["status"], [label: MessageKey, tone: string]> = {
   active: ["market.status.active", "ok"],
@@ -30,6 +31,7 @@ const POINT_LABEL: Record<ExtensionTypeName, MessageKey> = {
   theme: "ext.point.theme",
   skill: "ext.point.skill",
   mcp: "ext.point.mcp",
+  integration: "ext.point.integration",
   sop: "ext.point.sop",
 };
 const POINT_NOTE: Record<ExtensionTypeName, MessageKey> = {
@@ -37,6 +39,7 @@ const POINT_NOTE: Record<ExtensionTypeName, MessageKey> = {
   theme: "ext.point.theme.note",
   skill: "ext.point.skill.note",
   mcp: "ext.point.mcp.note",
+  integration: "ext.point.integration.note",
   sop: "ext.point.sop.note",
 };
 
@@ -65,8 +68,17 @@ export function Market({ onChanged }: { onChanged: () => void }) {
   const [kind, setKind] = useState<"all" | ExtensionTypeName>("all");
   const [open, setOpen] = useState<MarketItem>();
   const [details, setDetails] = useState<MarketDetails | { error: string }>();
+  const [managed, setManaged] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [status, setStatus] = useState("all");
+  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string>();
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
+  const reloadState = () =>
+    void window.kaelvik
+      .marketState()
+      .then(setState)
+      .catch(() => undefined);
   const request = useRef(0);
   const selection = useRef(0);
 
@@ -105,6 +117,8 @@ export function Market({ onChanged }: { onChanged: () => void }) {
     selection.current++;
     setOpen(undefined);
     setState(result.state);
+    setRemoving(false);
+    if (!result.state.installed.some((i) => i.id === managed)) setManaged("");
     setNotice({ ok: true, text: done });
     onChanged();
     setItems([]);
@@ -116,6 +130,9 @@ export function Market({ onChanged }: { onChanged: () => void }) {
   const show = async (item: MarketItem) => {
     const current = ++selection.current;
     setOpen(item);
+    requestAnimationFrame(() =>
+      document.querySelector(".market-detail")?.scrollIntoView({ block: "nearest" }),
+    );
     setDetails(undefined);
     const detail = await window.kaelvik
       .marketDetails(item.source.id, item.id, item.sha256)
@@ -163,6 +180,50 @@ export function Market({ onChanged }: { onChanged: () => void }) {
     );
   }
 
+  const selected = state.installed.find((i) => i.id === managed);
+  const updates = items.filter((item) => item.updatable);
+  const matching = state.installed.filter(
+    (i) =>
+      (status === "all" || i.status === status) &&
+      `${text(i.name)} ${i.id} ${i.author ?? ""}`
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase()),
+  );
+  const logs = (state.logs ?? []).filter((e) => !managed || e.target.split("@")[0] === managed);
+  const logList = (
+    <div className="card market-list market-activity">
+      {logs.length === 0 && <p className="sub">{t("market.noLogs")}</p>}
+      {logs.map((e) => {
+        const key = `market.log.${e.action}` as MessageKey;
+        return (
+          <div key={`${e.at}-${e.target}-${e.action}`} className="ext-row">
+            <span className="sub">{new Date(e.at).toLocaleString(locale)}</span>
+            <b>{e.target}</b>
+            {e.message && <span className="sub">{e.message}</span>}
+            <span
+              className={
+                e.action === "failed" || e.action === "testFailed" || e.action === "rejected"
+                  ? "tag deny"
+                  : "tag"
+              }
+            >
+              {t(key)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+  const manage = (id: string) => {
+    setManaged(id);
+    setRemoving(false);
+    setTab("installed");
+    setNotice(undefined);
+    reloadState();
+    requestAnimationFrame(() =>
+      document.querySelector(".market-tabs")?.scrollIntoView({ block: "start" }),
+    );
+  };
   const verified = details && !("error" in details) ? details : undefined;
   const points = state.points;
   const kinds = (Object.keys(points) as ExtensionTypeName[]).filter(
@@ -201,6 +262,11 @@ export function Market({ onChanged }: { onChanged: () => void }) {
     }
     return (
       <>
+        {managed !== mine.id && (
+          <button type="button" className="btn ext-manage" onClick={() => manage(mine.id)}>
+            {t(mine.type === "integration" ? "market.configure" : "market.manage")}
+          </button>
+        )}
         {item.updatable && (
           <button
             type="button"
@@ -253,9 +319,18 @@ export function Market({ onChanged }: { onChanged: () => void }) {
           type="button"
           className="btn"
           disabled={busy !== undefined}
-          onClick={() =>
-            void act(key, () => window.kaelvik.marketUninstall(item.id), t("market.done.uninstall"))
-          }
+          onClick={() => {
+            if (mine.type === "integration" && !removing) {
+              manage(item.id);
+              setRemoving(true);
+              return;
+            }
+            void act(
+              key,
+              () => window.kaelvik.marketUninstall(item.id),
+              t("market.done.uninstall"),
+            );
+          }}
         >
           {t("market.action.uninstall")}
         </button>
@@ -318,60 +393,71 @@ export function Market({ onChanged }: { onChanged: () => void }) {
             [
               ["browse", t("market.tab.browse")],
               ["installed", t("market.tab.installed", { n: state.installed.length })],
+              ["updates", t("market.updates", { n: updates.length })],
+              ["logs", t("market.logs")],
               ["sources", t("market.tab.sources")],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
+              data-tab={id}
               role="tab"
               aria-selected={tab === id}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTab(id);
+                setManaged("");
+                setRemoving(false);
+                setNotice(undefined);
+                if (id === "logs" || id === "installed") reloadState();
+              }}
             >
               {label}
             </button>
           ))}
         </div>
 
-        {tab === "browse" && (
+        {(tab === "browse" || tab === "updates") && (
           <>
-            <div className="market-bar">
-              <input
-                className="market-search"
-                placeholder={t("market.search.ph")}
-                aria-label={t("market.search.aria")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <div className="opts">
-                <button
-                  type="button"
-                  className="opt"
-                  aria-pressed={kind === "all"}
-                  onClick={() => setKind("all")}
-                >
-                  {t("home.range.all")}
-                </button>
-                {kinds.map((type) => (
+            {tab === "browse" && (
+              <div className="market-bar">
+                <input
+                  className="market-search"
+                  placeholder={t("market.search.ph")}
+                  aria-label={t("market.search.aria")}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <div className="opts">
                   <button
                     type="button"
                     className="opt"
-                    key={type}
-                    aria-pressed={kind === type}
-                    onClick={() => setKind(type)}
+                    aria-pressed={kind === "all"}
+                    onClick={() => setKind("all")}
                   >
-                    {t(POINT_LABEL[type])}
+                    {t("home.range.all")}
                   </button>
-                ))}
+                  {kinds.map((type) => (
+                    <button
+                      type="button"
+                      className="opt"
+                      key={type}
+                      aria-pressed={kind === type}
+                      onClick={() => setKind(type)}
+                    >
+                      {t(POINT_LABEL[type])}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             {problems.map((problem) => (
               <div className="market-banner warn" key={problem.source}>
                 {t("market.problem", { source: problem.source, message: problem.message })}
               </div>
             ))}
 
-            {open !== undefined && (
+            {open !== undefined && (tab === "browse" || open.updatable) && (
               <section
                 className="card market-detail"
                 aria-label={t("market.detail.aria", {
@@ -431,7 +517,7 @@ export function Market({ onChanged }: { onChanged: () => void }) {
             )}
 
             <div className="market-grid">
-              {shown.map((item) => (
+              {(tab === "updates" ? updates : shown).map((item) => (
                 <div
                   className="card ext-card"
                   key={`${item.source.id}/${item.id}`}
@@ -440,6 +526,22 @@ export function Market({ onChanged }: { onChanged: () => void }) {
                 >
                   <button type="button" className="ext-open" onClick={() => void show(item)}>
                     <span className="row">
+                      <span className={`ext-symbol kind-${item.type}`}>
+                        <Icon
+                          size={19}
+                          name={
+                            item.type === "integration"
+                              ? "globe"
+                              : item.type === "theme"
+                                ? "palette"
+                                : item.type === "skill"
+                                  ? "spark"
+                                  : item.type === "mcp"
+                                    ? "terminal"
+                                    : "grid"
+                          }
+                        />
+                      </span>
                       <b className="clip">{text(item.name)}</b>
                       <span className="tag">{t(POINT_LABEL[item.type])}</span>
                     </span>
@@ -463,7 +565,10 @@ export function Market({ onChanged }: { onChanged: () => void }) {
                 </div>
               ))}
             </div>
-            {!loading && shown.length === 0 && (
+            {tab === "updates" && !loading && !updates.length && !problems.length && (
+              <p className="sub market-empty">{t("market.noUpdates")}</p>
+            )}
+            {tab === "browse" && !loading && shown.length === 0 && (
               <p className="sub market-empty">
                 {items.length === 0 ? t("market.empty.catalog") : t("market.empty.filter")}
               </p>
@@ -471,39 +576,144 @@ export function Market({ onChanged }: { onChanged: () => void }) {
           </>
         )}
 
-        {tab === "installed" && (
-          <div className="card market-list">
-            {state.installed.length === 0 && <p className="sub">{t("market.installed.empty")}</p>}
-            {state.installed.map((item) => {
-              const [label, tone] = STATUS[item.status];
-              const listed = items.find(
-                (entry) => entry.id === item.id && entry.source.id === item.source,
-              );
-              return (
-                <div className="ext-row" key={item.id} data-id={item.id}>
-                  <b>{text(item.name)}</b>
-                  <span className="tag">{t(POINT_LABEL[item.type])}</span>
-                  <span className="sub">v{item.version}</span>
-                  <span className={`tag ${tone}`} title={item.reason}>
-                    {t(label)}
-                  </span>
-                  <span className="sub ext-desc" title={item.reason}>
-                    {item.reason ??
-                      t("market.installed.since", {
-                        keyId: item.keyId,
-                        at: new Date(item.installedAt).toLocaleDateString(locale),
-                      })}
-                  </span>
-                  {actions({
-                    id: item.id,
-                    sha256: listed?.sha256 ?? "",
-                    source: { id: item.source },
-                    updatable: listed?.updatable ?? false,
-                  })}
-                </div>
-              );
-            })}
-          </div>
+        {tab === "logs" && logList}
+        {tab === "installed" && selected && (
+          <section className="card market-detail installed-detail">
+            <div className="row">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t("common.close")}
+                onClick={() => manage("")}
+              >
+                <Icon name="left" />
+              </button>
+              <h2>{text(selected.name)}</h2>
+              <span className="sub">v{selected.version}</span>
+              <span className={`tag ${STATUS[selected.status][1]}`}>
+                {t(STATUS[selected.status][0])}
+              </span>
+            </div>
+            <p className="sub">{selected.reason ?? text(selected.description)}</p>
+            {removing ? (
+              <div className="market-banner warn">
+                {t("magpie.remove")}{" "}
+                <button className="btn" type="button" onClick={() => setRemoving(false)}>
+                  {t("common.cancel")}
+                </button>
+              </div>
+            ) : (
+              selected.type === "integration" &&
+              selected.status === "active" && <MagpiePanel changed={reloadState} />
+            )}
+            <details className="ext-meta">
+              <summary>
+                {t("market.fact.perms")} · {t("market.fact.signature")}
+              </summary>
+              {selected.permissions?.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+              <p className="sub">
+                {selected.author} · {selected.source} · {selected.keyId}
+              </p>
+              <p className="sub">
+                {t("market.installed.since", {
+                  keyId: selected.keyId,
+                  at: new Date(selected.installedAt).toLocaleString(locale),
+                })}
+              </p>
+            </details>
+            <details
+              className="ext-meta"
+              onToggle={(e) => {
+                if (e.currentTarget.open) reloadState();
+              }}
+            >
+              <summary>{t("market.logs")}</summary>
+              {logList}
+            </details>
+            <div className="row ext-actions">
+              {actions(
+                items.find((i) => i.id === selected.id && i.source.id === selected.source) ?? {
+                  id: selected.id,
+                  source: { id: selected.source },
+                  sha256: "",
+                },
+              )}
+            </div>
+          </section>
+        )}
+        {tab === "installed" && !selected && (
+          <>
+            <div className="market-bar">
+              <input
+                className="market-search"
+                placeholder={t("market.search.ph")}
+                aria-label={t("market.search.aria")}
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+              <div className="opts">
+                <button
+                  className="opt"
+                  aria-pressed={status === "all"}
+                  type="button"
+                  onClick={() => setStatus("all")}
+                >
+                  {t("home.range.all")}
+                </button>
+                {Object.keys(STATUS).map((s) => {
+                  const count = state.installed.filter((i) => i.status === s).length;
+                  return count || s === status ? (
+                    <button
+                      className="opt"
+                      type="button"
+                      key={s}
+                      aria-pressed={s === status}
+                      onClick={() => setStatus(s)}
+                    >
+                      {t(STATUS[s as InstalledView["status"]][0])} {count}
+                    </button>
+                  ) : null;
+                })}
+              </div>
+            </div>
+            <div className="card market-list">
+              {state.installed.length === 0 && <p className="sub">{t("market.installed.empty")}</p>}
+              {state.installed.length > 0 && !matching.length && (
+                <p className="sub">{t("market.empty.filter")}</p>
+              )}
+              {matching.map((item) => {
+                const [label, tone] = STATUS[item.status];
+                const listed = items.find(
+                  (entry) => entry.id === item.id && entry.source.id === item.source,
+                );
+                return (
+                  <div className="ext-row" key={item.id} data-id={item.id}>
+                    <b>{text(item.name)}</b>
+                    <span className="tag">{t(POINT_LABEL[item.type])}</span>
+                    <span className="sub">v{item.version}</span>
+                    <span className={`tag ${tone}`} title={item.reason}>
+                      {t(label)}
+                    </span>
+                    <span className="sub ext-desc" title={item.reason}>
+                      {item.reason ??
+                        t("market.installed.since", {
+                          keyId: item.keyId,
+                          at: new Date(item.installedAt).toLocaleDateString(locale),
+                        })}
+                    </span>
+                    {actions({
+                      id: item.id,
+                      sha256: listed?.sha256 ?? "",
+                      source: { id: item.source },
+                      updatable: listed?.updatable ?? false,
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
 
         {tab === "sources" && (

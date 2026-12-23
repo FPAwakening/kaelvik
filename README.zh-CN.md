@@ -37,7 +37,7 @@ AGPL-3.0，见 [LICENSE](LICENSE)。
 
 - 自研 Agent 引擎（`packages/engine`）：对话循环、模型客户端与工具协议。
 - 安全核心（`crates/core`）：工作区路径限制、加密会话存储、审计日志、提交前凭证扫描；macOS、Windows、Linux 都有命令隔离，能力按平台不同，由 `network.state` 和确认卡片如实报告，见下方「命令沙箱」。
-- 桌面端（`apps/desktop`）：多项目工作台、会话与独立工作区、权限确认、命令面板、扩展市场、离线更新。
+- 桌面端（`apps/desktop`）：多项目工作台、会话与独立工作区、权限确认、命令面板、[扩展中心与 Magpie 接入](docs/market-publishing.md#扩展中心与-magpie)、离线更新。
 - 命令行 Agent（`apps/cli`）：与桌面端共用引擎、工具和安全核心，可登录控制面。
 - 控制面（`apps/server`）与管理后台：GitHub / 通用 OIDC 登录、设备登记与绑定、签名策略包、项目角色、提交审批、模型网关、哈希链审计、控制面 Runner、飞书 / 企业微信 / 钉钉交互式审批。
 - Git 集成：GitHub App、GitLab 项目令牌、Gitea 短时任务令牌三条提交审核路径（Gitea 见 [ADR 0020](docs/adr/0020-gitea-code-host.md)）。可选的 PR/MR 自动审查见 [ADR 0011](docs/adr/0011-automatic-pull-request-review.md)。

@@ -74,6 +74,7 @@ import type { Host } from "./host.js";
 import { t } from "./i18n.js";
 import { installLegacyEnvAliases } from "./legacy-env.js";
 import { LinkedDirs } from "./linked.js";
+import { Magpie } from "./magpie.js";
 import { createMcpServers } from "./mcp-servers.js";
 import { registerMeetingIpc } from "./meeting-ipc.js";
 import { hasMeetingPlan } from "./meeting-turn.js";
@@ -85,7 +86,6 @@ import { auditLog } from "./paths.js";
 import { PermissionStore } from "./permissions.js";
 import { PolicySync } from "./policy-sync.js";
 import { mayReopen, readMemory, updateMemory, withRecent } from "./recent.js";
-
 import { Schedules } from "./schedules.js";
 import { sealDurable, sealPlaintext } from "./sealing.js";
 import { createSend } from "./send.js";
@@ -475,16 +475,16 @@ function info(): AppInfo {
             cacheWritePrice,
           }),
         )
-      : settings
-          .view()
-          .models.map(({ id, name, inputPrice, outputPrice, cacheReadPrice, cacheWritePrice }) => ({
+      : [...settings.view().models, ...settings.integrated].map(
+          ({ id, name, inputPrice, outputPrice, cacheReadPrice, cacheWritePrice }) => ({
             id,
             name,
             inputPrice,
             outputPrice,
             cacheReadPrice,
             cacheWritePrice,
-          })),
+          }),
+        ),
     modelId: relayed
       ? (org.gatewayModel()?.id ?? "")
       : settings.auto
@@ -1266,7 +1266,15 @@ const projectCores = new Map<string, { core: CoreGateway; ready: Promise<void> }
 const mcpServers = createMcpServers({
   projectCores,
   policy,
-  mcpSpecs: () => settings.mcpServers(),
+  mcpSpecs: () => {
+    const personal = settings.mcpServers();
+    return [
+      ...personal,
+      ...(market.magpie?.servers ?? []).filter(
+        (item) => !personal.some((server) => server.name.toLowerCase() === item.name.toLowerCase()),
+      ),
+    ];
+  },
   mintConnectorToken,
   currentWorkspace: () => ctx().workspace,
   reportMcp: () => emit({ type: "info", info: info() }),
@@ -1557,6 +1565,18 @@ registerSettingsIpc(host);
 registerWorkspaceIpc(host);
 registerPanelIpc(settings);
 registerExtrasIpc();
+const magpie = new Magpie({
+  settings,
+  market,
+  signed: () => policy().signed,
+  status: () => personalMcpEntry("kaelvik.magpie")?.status,
+  changed: async () => {
+    await syncMcp();
+    emit({ type: "info", info: info() });
+  },
+});
+market.magpie = magpie;
+handle("market:magpie", (action: unknown, input: unknown) => magpie.run(action, input));
 handle("attachments:spreadsheet", (bytes: unknown) => extractSpreadsheet(coreBinary(), bytes));
 
 async function deleteConversation(id: unknown): Promise<void> {
@@ -1804,6 +1824,8 @@ app.whenReady().then(async () => {
   await subagentPrefs.load();
   await account.restore();
   await refreshGateway();
+  await magpie.reconcile();
+  setInterval(() => void magpie.tick().catch(() => undefined), 15 * 60_000).unref();
   const initial = startupWorkspace() ?? rememberedWorkspace();
   if (initial !== undefined) {
     await openWorkspace(resolve(initial));

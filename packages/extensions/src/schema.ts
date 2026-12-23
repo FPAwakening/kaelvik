@@ -4,6 +4,7 @@ import { et } from "./text.js";
 
 /** What an extension may ask for. Each type may declare only its own; none of them runs code. */
 export const PERMISSIONS = {
+  "integration.magpie": "ext.perm.magpie",
   "ui.home-card": "ext.perm.uiHomeCard",
   "ui.theme": "ext.perm.uiTheme",
   "agent.skill": "ext.perm.agentSkill",
@@ -22,6 +23,7 @@ export const PERMISSIONS_BY_TYPE: Record<ExtensionType, readonly Permission[]> =
   theme: ["ui.theme"],
   skill: ["agent.skill"],
   mcp: ["agent.mcp"],
+  integration: ["integration.magpie"],
   sop: ["agent.procedure"],
 };
 

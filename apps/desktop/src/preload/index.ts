@@ -135,6 +135,7 @@ const bridge: Bridge = {
   openAudit: () => ipcRenderer.invoke("audit:open"),
   readAudit: () => ipcRenderer.invoke("audit:read"),
   rollback: (snapshot) => ipcRenderer.invoke("review:rollback", snapshot),
+  magpie: (action, options) => ipcRenderer.invoke("market:magpie", action, options),
   marketState: () => ipcRenderer.invoke("market:state"),
   marketCatalog: () => ipcRenderer.invoke("market:catalog"),
   marketDetails: (source, id, hash) => ipcRenderer.invoke("market:details", source, id, hash),

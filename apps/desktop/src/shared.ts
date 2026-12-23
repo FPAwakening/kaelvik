@@ -213,7 +213,35 @@ export interface MarketSignerChange {
 export type MarketSourceReview = { token: string; changes: MarketSignerChange[] };
 
 /** What the market page needs to know about the rules in force. */
+export interface MagpieOptions {
+  port: number;
+  models: boolean;
+  skills: boolean;
+  instructions: boolean;
+  mcp: boolean;
+  auto: boolean;
+}
+export interface MagpieView {
+  options: MagpieOptions;
+  connected: boolean;
+  version?: string;
+  synced?: number;
+  failure?: string;
+  models: string[];
+  skills: string[];
+  instructions: boolean;
+  mcp: McpStatus["state"] | "conflict";
+  tools?: number;
+  managed: boolean;
+}
+export interface ExtensionLog {
+  at: number;
+  target: string;
+  action: string;
+  message?: string;
+}
 export interface MarketState {
+  logs?: ExtensionLog[];
   /** Set while the organization's policy has switched the market off. */
   disabled: boolean;
   /** Set while the organization's policy decides the sources. */
@@ -241,6 +269,9 @@ export interface InstalledView {
   installedAt: number;
   keyId: string;
   previousVersion?: string;
+  permissions?: string[];
+  author?: string;
+  description?: LocalText;
 }
 
 /** One listing of the market, with what is installed here. */
@@ -1025,6 +1056,10 @@ export interface Bridge {
   rewind(request: { start: number; ord: number }): Promise<string | null>;
   /** The extension market: rules in force, sources and what is installed. */
   marketState(): Promise<MarketState>;
+  magpie(
+    action: "view" | "sync" | "disconnect" | "detect",
+    options?: MagpieOptions,
+  ): Promise<MagpieView | { error: string }>;
   /** What every source lists; `problems` names the sources that could not be read. */
   marketCatalog(): Promise<{
     items: MarketItem[];

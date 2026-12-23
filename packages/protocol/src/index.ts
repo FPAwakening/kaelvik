@@ -971,8 +971,14 @@ export interface RunnerSubmitRequest {
   title?: string;
 }
 
-/** What an extension adds. Only hero cards and themes are active today; the rest are reserved extension points. */
-export const EXTENSION_TYPES = ["hero-card", "theme", "skill", "mcp", "sop"] as const;
+export const EXTENSION_TYPES = [
+  "hero-card",
+  "theme",
+  "skill",
+  "mcp",
+  "sop",
+  "integration",
+] as const;
 export type ExtensionType = (typeof EXTENSION_TYPES)[number];
 
 /**

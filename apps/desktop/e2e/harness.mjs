@@ -125,7 +125,7 @@ export async function startModel(reply) {
 }
 
 /** The pages of the sidebar, in order, as the tests name them. */
-const NAV = ["工作台", "会话", "多模型会议", "扩展市场", "定时任务", "用量洞察", "设置"];
+const NAV = ["工作台", "会话", "多模型会议", "扩展中心", "定时任务", "用量洞察", "设置"];
 
 /** The usual two-step script: what to do first, then what to say once the tools have answered. */
 export function steps(...turns) {

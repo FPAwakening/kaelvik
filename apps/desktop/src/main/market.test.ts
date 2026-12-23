@@ -81,7 +81,7 @@ describe("the desktop's market", () => {
     expect(
       await market.install("test", "kaelvik.hero-card", hashes.get("kaelvik.hero-card")),
     ).toEqual({
-      error: "组织策略已关闭扩展市场",
+      error: "组织策略已关闭扩展中心",
     });
     // An unsigned policy on a managed desktop changes nothing; the kept rules apply after a restart.
     await market.applyPolicy({ signed: false, managed: true });

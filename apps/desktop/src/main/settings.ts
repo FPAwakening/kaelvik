@@ -8,7 +8,13 @@ import {
   splitCommandLine,
 } from "@kaelvik/agent-runtime";
 import type { PolicyDlp, RedactMode } from "@kaelvik/protocol";
-import type { McpInput, ModelProfileView, ModelRole, SettingsView } from "../shared.js";
+import type {
+  MagpieOptions,
+  McpInput,
+  ModelProfileView,
+  ModelRole,
+  SettingsView,
+} from "../shared.js";
 import { t } from "./i18n.js";
 import { sealDurable } from "./sealing.js";
 
@@ -50,6 +56,7 @@ export interface McpServer {
 }
 
 export interface Settings {
+  magpie?: { options: MagpieOptions; selection?: string };
   models: ModelProfile[];
   mcp?: McpServer[];
   /** Which profile does which job. A job with no profile falls back to the main one. */
@@ -521,6 +528,26 @@ export function resolveDlp(org: PolicyDlp | undefined, mine: DlpSetting): Redact
 export class SettingsStore {
   readonly #file: string;
   readonly #sealer: Sealer;
+  integrated: ModelProfile[] = [];
+  get magpie() {
+    return this.#settings.magpie;
+  }
+  async setMagpie(options: MagpieOptions | undefined) {
+    const previous = this.#settings.magpie;
+    if (options)
+      this.#settings.magpie = {
+        ...(options.models && previous?.options.port === options.port ? previous : {}),
+        options,
+      };
+    else delete this.#settings.magpie;
+    try {
+      await this.#persist();
+    } catch (error) {
+      if (previous) this.#settings.magpie = previous;
+      else delete this.#settings.magpie;
+      throw error;
+    }
+  }
   #settings: Settings = { models: [], roles: {} };
   /** Runs the disk half of `save` one at a time so in-flight saves never share `settings.bin.tmp`. */
   #writing: Promise<void> = Promise.resolve();
@@ -537,6 +564,7 @@ export class SettingsStore {
       this.#settings = {
         models: Array.isArray(parsed.models) ? parsed.models : [],
         roles: parsed.roles ?? {},
+        ...(parsed.magpie ? { magpie: parsed.magpie } : {}),
         backups:
           typeof parsed.backups === "object" && parsed.backups !== null
             ? Object.fromEntries(
@@ -563,7 +591,7 @@ export class SettingsStore {
     }
     if (this.#settings.models.length === 0 && seed !== undefined) {
       const id = randomUUID();
-      this.#settings = { models: [{ id, ...seed }], roles: { main: id } };
+      this.#settings = { ...this.#settings, models: [{ id, ...seed }], roles: { main: id } };
     }
   }
 
@@ -577,7 +605,9 @@ export class SettingsStore {
   profile(role: ModelRole): ModelProfile | undefined {
     const { models, roles } = this.#settings;
     const find = (id: string | undefined) => models.find((model) => model.id === id);
-    return find(roles[role]) ?? find(roles.main) ?? models[0];
+    const chosen = this.integrated.find((m) => m.id === this.magpie?.selection);
+    const main = chosen ?? find(roles.main) ?? models[0] ?? this.integrated[0];
+    return role === "main" ? main : (find(roles[role]) ?? main);
   }
 
   /** The backups `role`'s profile gives way to, in the order they are tried. */
@@ -740,7 +770,10 @@ export class SettingsStore {
   }
 
   byId(id: string): ModelProfile | undefined {
-    return this.#settings.models.find((model) => model.id === id);
+    return (
+      this.#settings.models.find((model) => model.id === id) ??
+      this.integrated.find((model) => model.id === id)
+    );
   }
 
   /** What the interface may see: everything but the keys. */
@@ -765,7 +798,8 @@ export class SettingsStore {
       roles: Object.fromEntries(
         ROLES.map((role) => [
           role,
-          (role === "embedding" ? this.assigned(role) : this.profile(role))?.id ?? "",
+          this.#settings.roles[role] ??
+            (role === "embedding" ? "" : (this.#settings.roles.main ?? models[0]?.id ?? "")),
         ]),
       ) as Record<ModelRole, string>,
       backups: Object.fromEntries(
@@ -856,7 +890,7 @@ export class SettingsStore {
       if (!/^https?:\/\/[^\s/]+/.test(baseUrl)) {
         throw new SettingsError(t("main.set.modelBadUrl", { name }));
       }
-      const existing = given.id === undefined ? undefined : this.byId(given.id);
+      const existing = this.#settings.models.find((item) => item.id === given.id);
       const apiKey = given.apiKey.trim() !== "" ? given.apiKey.trim() : (existing?.apiKey ?? "");
       if (apiKey === "") {
         throw new SettingsError(t("main.set.modelNeedKey", { name }));
@@ -922,6 +956,14 @@ export class SettingsStore {
     const search =
       input.search === undefined ? this.#settings.search : this.#searchFrom(input.search);
     this.#settings = {
+      ...(this.magpie
+        ? {
+            magpie:
+              roles.main === this.#settings.roles.main && !input.auto
+                ? this.magpie
+                : { options: this.magpie.options },
+          }
+        : {}),
       models,
       roles,
       ...(input.backups === undefined
@@ -970,6 +1012,10 @@ export class SettingsStore {
           ? {}
           : { networkAllow }),
     };
+    return this.#persist();
+  }
+
+  async #persist() {
     if (!this.#sealer.available()) return;
     const written = this.#writing.then(() => this.#flush());
     this.#writing = written.catch(() => undefined);
@@ -987,6 +1033,14 @@ export class SettingsStore {
   /** Makes `id` the model for `role`, as when it is picked from the composer. */
   async assign(role: ModelRole, id: string): Promise<void> {
     if (this.byId(id) === undefined) return;
+    if (role === "main" && this.magpie) {
+      if (this.integrated.some((model) => model.id === id)) {
+        this.magpie.selection = id;
+        this.#settings.auto = false;
+        return this.#persist();
+      }
+      delete this.magpie.selection;
+    }
     await this.save({
       models: this.#settings.models.map((model) => ({ ...model, apiKey: "" })),
       roles: { ...this.#settings.roles, [role]: id },

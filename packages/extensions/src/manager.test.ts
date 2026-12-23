@@ -415,7 +415,7 @@ describe("installing from a market", () => {
     await expect(manager.install("test", "kaelvik.hero-card")).rejects.toThrow(/不允许这类扩展/);
     policy = { disabled: true };
     expect((await manager.catalog()).items).toEqual([]);
-    await expect(manager.setEnabled("kaelvik.hero-card", true)).rejects.toThrow(/关闭扩展市场/);
+    await expect(manager.setEnabled("kaelvik.hero-card", true)).rejects.toThrow(/关闭扩展中心/);
     policy = undefined;
     expect((await manager.installed())[0]?.status).toBe("active");
   });
@@ -430,7 +430,7 @@ describe("installing from a market", () => {
       );
       setExtensionsLocale("zh-CN");
       await expect(manager.install("test", "kaelvik.hero-card")).rejects.toThrow(
-        /组织策略已关闭扩展市场/,
+        /组织策略已关闭扩展中心/,
       );
     } finally {
       setExtensionsLocale("zh-CN");

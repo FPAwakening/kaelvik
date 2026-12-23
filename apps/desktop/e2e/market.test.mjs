@@ -100,11 +100,11 @@ describe("the extension market", () => {
     await app.open("工作台");
     assert.equal(await app.ev(`!!document.querySelector(".hero")`), false);
     assert.equal(await app.ev(`!!document.querySelector(".intro .cta")`), true);
-    assert.match(await app.ev(`document.querySelector(".quick").innerText`), /扩展市场/);
+    assert.match(await app.ev(`document.querySelector(".quick").innerText`), /扩展中心/);
   });
 
   it("lists, searches and shows the verified details of what the markets offer", async () => {
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     await app.until(`document.querySelectorAll(".ext-card").length === 3`);
     // The source signed by an unknown key is listed, but its package cannot be verified.
     await app.setValue(`document.querySelector(".market-search")`, "英雄", "HTMLInputElement");
@@ -141,7 +141,7 @@ describe("the extension market", () => {
     );
     await app.until(`document.querySelector(".hero h2")?.textContent === "What shall we do today"`);
     // The catalog's own wording follows too: the same package lists by its English name.
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     await app.until(
       `[...document.querySelectorAll('.ext-card[data-id="kaelvik.hero-card"] b')].some((b) => b.textContent === "Hero card")`,
     );
@@ -167,7 +167,7 @@ describe("the extension market", () => {
   });
 
   it("refuses a package whose signature it cannot verify, and records the refusal", async () => {
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     await app.until(`document.querySelectorAll(".ext-card").length === 3`);
     await app.ev(
       `[...document.querySelectorAll('.ext-card[data-id="kaelvik.theme-celadon"]')].find((card) => card.innerText.includes("来路不明")).querySelector(".btn.primary").click()`,
@@ -188,7 +188,7 @@ describe("the extension market", () => {
     );
     await app.open("工作台");
     assert.equal(await app.ev(`!!document.querySelector(".hero")`), false);
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     await click(".market-tabs button", "已安装 1");
     await click('.ext-row[data-id="kaelvik.hero-card"] button', "启用");
     await app.until(
@@ -196,7 +196,7 @@ describe("the extension market", () => {
     );
     await app.open("工作台");
     await app.until(`!!document.querySelector(".hero")`);
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     await click(".market-tabs button", "已安装 1");
     await click('.ext-row[data-id="kaelvik.hero-card"] button', "卸载");
     await app.until(`document.querySelector(".market-tabs").innerText.includes("已安装 0")`);
@@ -216,7 +216,7 @@ describe("the extension market", () => {
   });
 
   it("applies a theme's design tokens and takes them off again", async () => {
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     await app.until(`document.querySelectorAll(".ext-card").length === 3`);
     await app.ev(
       `[...document.querySelectorAll('.ext-card[data-id="kaelvik.theme-celadon"]')].find((card) => card.innerText.includes("测试市场")).querySelector(".btn.primary").click()`,
@@ -328,7 +328,7 @@ describe("an independent author and a clean consumer profile", () => {
   });
 
   it("browses an unsigned index but never infers a trusted author from its URL", async () => {
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     assert.deepEqual((await state()).sources, []);
     await click(sources);
     await app.setValue(q('.market-add input[aria-label="市场源名称"]'), "Studio");
@@ -378,9 +378,12 @@ describe("an independent author and a clean consumer profile", () => {
     const initial = JSON.parse(readFileSync(spec, "utf8"));
     writeFileSync(spec, JSON.stringify({ ...initial, version: "1.1.0" }));
     await publish();
-    await app.open("扩展市场");
+    await app.open("扩展中心");
     await wait(`${q(card)}?.textContent.includes("v1.1.0") === true`);
+    await click('.market-tabs [data-tab="updates"]');
     await click(`${card} .btn.primary`);
+    await wait(`!!${q(".market-banner.ok")}`);
+    await click(browse);
     await wait(`!!${q(".market-rollback")}`);
     const updated = (await state()).installed[0];
     assert.equal(updated.version, "1.1.0");

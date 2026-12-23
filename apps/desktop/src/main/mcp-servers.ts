@@ -133,7 +133,11 @@ export function createMcpServers(host: McpServersHost) {
       if (mcpProject(key) !== project) continue;
       const id = key.slice(project.length + 1);
       const spec = wanted.find((server) => server.id === id);
-      if (spec === undefined || JSON.stringify(spec) !== entry.key) {
+      if (
+        spec === undefined ||
+        JSON.stringify(spec) !== entry.key ||
+        (id === "kaelvik.magpie" && entry.status.state === "failed")
+      ) {
         entry.client.stop();
         mcp.delete(key);
       }

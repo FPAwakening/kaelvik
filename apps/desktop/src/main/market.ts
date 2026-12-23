@@ -3,12 +3,15 @@ import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   canonicalJson,
+  defaultFetcher,
   EXTENSION_POINTS,
   ExtensionError,
   ExtensionManager,
+  type Fetcher,
   type HeroCardContent,
   type InstalledExtension,
   OFFICIAL_KEYS,
+  OFFICIAL_SOURCE,
   permissionText,
   resolveSources,
   sha256Hex,
@@ -22,6 +25,7 @@ import {
 } from "@kaelvik/protocol";
 import type {
   ActiveExtensions,
+  ExtensionLog,
   InstalledView,
   MarketDetails,
   MarketItem,
@@ -30,7 +34,41 @@ import type {
   MarketSourceReview,
   MarketState,
 } from "../shared.js";
+import { bundledMagpie } from "./bundled-magpie.js";
 import { currentLocale, t } from "./i18n.js";
+import type { Magpie } from "./magpie.js";
+
+function withBundle(offline: (value: boolean) => void): Fetcher {
+  return async (url, limit) => {
+    const { entry, manifest, content } = bundledMagpie;
+    const official = OFFICIAL_SOURCE.url;
+    const location = new URL(entry.manifest, official);
+    if (url === location.href) return Buffer.from(manifest);
+    if (url === new URL("integration.json", location).href) return Buffer.from(content);
+    if (url !== official) return defaultFetcher(url, limit);
+    let bytes: Uint8Array;
+    try {
+      bytes = await defaultFetcher(url, limit);
+      offline(false);
+    } catch {
+      offline(true);
+      return Buffer.from(
+        JSON.stringify({ indexVersion: 1, name: OFFICIAL_SOURCE.name, extensions: [entry] }),
+      );
+    }
+    try {
+      const index = JSON.parse(Buffer.from(bytes).toString("utf8"));
+      if (
+        Array.isArray(index.extensions) &&
+        !index.extensions.some((e: { id: string }) => e.id === entry.id)
+      ) {
+        index.extensions.unshift(entry);
+        return Buffer.from(JSON.stringify(index));
+      }
+    } catch {}
+    return bytes;
+  };
+}
 
 const IMAGE_TYPES: Record<string, string> = {
   png: "image/png",
@@ -79,6 +117,13 @@ function view(item: InstalledExtension): InstalledView {
     ...(item.reason === undefined ? {} : { reason: item.reason }),
     installedAt: item.installedAt,
     keyId: item.signer.keyId,
+    ...(item.manifest
+      ? {
+          permissions: item.manifest.permissions.map(permissionText),
+          author: item.manifest.author.name,
+          description: item.manifest.description,
+        }
+      : {}),
     ...(item.previousVersion ? { previousVersion: item.previousVersion } : {}),
   };
 }
@@ -98,6 +143,52 @@ export class Market {
   /** The last extension rules a verified policy carried, kept for the times no project's core is running. */
   #orgRules: ExtensionPolicy | undefined;
   #saving = false;
+  magpie?: Magpie;
+  #offline = false;
+  #logQueue = Promise.resolve();
+  #logs: ExtensionLog[] = [];
+  async #loadLogs() {
+    try {
+      const list = JSON.parse(await readFile(join(this.#dir, "activity.json"), "utf8"));
+      if (Array.isArray(list))
+        this.#logs = list
+          .filter(
+            (e) =>
+              e &&
+              typeof e.action === "string" &&
+              (e.message === undefined || typeof e.message === "string") &&
+              typeof e.target === "string" &&
+              Number.isFinite(e.at),
+          )
+          .slice(0, 150);
+    } catch {}
+  }
+  async integrationAllowed() {
+    await this.#ready;
+    const active = await this.#manager.active<{ adapter: string }>("integration");
+    return active.some(
+      ({ manifest, content }) =>
+        manifest.id === "kaelvik.magpie" &&
+        content.adapter === "magpie" &&
+        manifest.permissions.includes("integration.magpie"),
+    );
+  }
+  async reportSync(
+    action: "synced" | "failed" | "disconnected" | "tested" | "testFailed",
+    message?: string,
+  ) {
+    await this.#record(
+      "kaelvik.magpie",
+      action === "failed" || action === "testFailed"
+        ? "rejected"
+        : action === "disconnected"
+          ? "disabled"
+          : "updated",
+      message ?? action,
+      action,
+      message,
+    );
+  }
   readonly #reviews = new Map<string, { digest: string; expires: number }>();
 
   constructor(options: {
@@ -111,14 +202,32 @@ export class Market {
     this.#manager = new ExtensionManager({
       dir: options.dir,
       appVersion: options.appVersion,
+      fetch: withBundle((value) => {
+        this.#offline = value;
+      }),
       rules: (personal) => resolveSources({ policy: this.#orgRules, personal, environment }),
       audit: (entry) =>
         this.#record(`${entry.id}@${entry.version}`.slice(0, 200), entry.action, entry.detail),
     });
-    this.#ready = this.#loadPolicy();
+    this.#ready = Promise.all([this.#loadPolicy(), this.#loadLogs()]).then(() => undefined);
   }
 
-  async #record(target: string, decision: string, detail: string): Promise<void> {
+  async #record(
+    target: string,
+    decision: string,
+    detail: string,
+    action = decision,
+    message?: string,
+  ): Promise<void> {
+    this.#logs.unshift({ at: Date.now(), target, action, ...(message ? { message } : {}) });
+    this.#logs = this.#logs.slice(0, 150);
+    this.#logQueue = this.#logQueue
+      .then(async () => {
+        await mkdir(this.#dir, { recursive: true });
+        await writeFile(join(this.#dir, "activity.json"), JSON.stringify(this.#logs));
+      })
+      .catch(() => undefined);
+    await this.#logQueue;
     const core = this.#auditor();
     if (core !== undefined) {
       try {
@@ -168,6 +277,7 @@ export class Market {
     if (JSON.stringify(rules) === JSON.stringify(this.#orgRules)) return;
     this.#reviews.clear();
     this.#orgRules = rules;
+    await this.magpie?.reconcile();
     await mkdir(this.#dir, { recursive: true });
     if (rules === undefined) await rm(join(this.#dir, "policy.json"), { force: true });
     else await writeFile(join(this.#dir, "policy.json"), JSON.stringify(rules));
@@ -198,6 +308,7 @@ export class Market {
     const rules = await this.#manager.rules();
     const personal = rules.disabled || rules.managed ? [] : await this.#manager.personalSources();
     return {
+      logs: [...this.#logs],
       disabled: rules.disabled,
       managed: rules.managed,
       ...(rules.types === undefined ? {} : { types: [...rules.types] }),
@@ -224,7 +335,15 @@ export class Market {
   }> {
     try {
       await this.#ready;
-      return await this.#manager.catalog();
+      const catalog = await this.#manager.catalog();
+      if (
+        this.#offline &&
+        catalog.items.some(
+          (item) => item.source.id === OFFICIAL_SOURCE.id && item.id === bundledMagpie.entry.id,
+        )
+      )
+        catalog.problems.push({ source: OFFICIAL_SOURCE.name, message: t("market.local") });
+      return catalog;
     } catch (error) {
       return { items: [], problems: [{ source: "", message: errorText(error) }] };
     }
@@ -284,6 +403,7 @@ export class Market {
     try {
       await this.#ready;
       await work();
+      await this.magpie?.reconcile();
       return { state: await this.state() };
     } catch (error) {
       return { error: errorText(error) };
@@ -320,7 +440,10 @@ export class Market {
 
   uninstall(id: unknown): Promise<MarketResult> {
     if (typeof id !== "string") return Promise.resolve({ error: t("main.market.badRequest") });
-    return this.#act(() => this.#manager.uninstall(id));
+    return this.#act(async () => {
+      await this.#manager.uninstall(id);
+      if (id === "kaelvik.magpie") await this.magpie?.run("disconnect");
+    });
   }
 
   async #proposal(sources: unknown, revision: unknown) {

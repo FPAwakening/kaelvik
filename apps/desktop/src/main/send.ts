@@ -331,11 +331,12 @@ export function createSend(
       deps.tell(current, event);
     };
     const child = meeting?.mode === "read" || meeting?.mode === "write" ? meeting.mode : undefined;
+    const market = deps.market();
+    if (settings.magpie) await market.magpie?.reconcile();
     // Read once: the snapshot stands for the whole run.
     const policy = deps.policy();
     const orgModel = deps.orgModel();
     const orgRestricted = deps.orgRestricted();
-    const market = deps.market();
     // Outbound checking (FR-SE-02): every client this run uses is wrapped so
     // credentials, personal details, private addresses and the organization's
     // own names are masked before anything leaves for a model — the run's
@@ -680,6 +681,9 @@ ${context.join("\n\n")}
           source: `extension ${extension.id}`,
         });
       }
+      for (const skill of market.magpie?.skills ?? []) {
+        if (!skills.some((known) => known.name === skill.name)) skills.push(skill);
+      }
       skills.sort((a, b) => a.name.localeCompare(b.name));
       const agents = await loadAgents(extensionDirs("agents", c.project));
       const browser = browserFor(c, settings.browserPersist);
@@ -884,7 +888,9 @@ ${context.join("\n\n")}
           ...(found === undefined ? {} : { conventions: found }),
           ...(personal === undefined ? {} : { userMemory: personal }),
           linkedDirs: linkedDirs.of(c.project).filter((dir) => existsSync(dir)),
-        }) + skillsPrompt(skills);
+        }) +
+        (market.magpie?.instructions ? `\n\n[Magpie]\n${market.magpie.instructions}` : "") +
+        skillsPrompt(skills);
       const summary = summaryModel();
       const fallbacks = (selected ? [] : fallbackModels(c.effort)).map(({ client, profile }) =>
         guarded(client, profile),

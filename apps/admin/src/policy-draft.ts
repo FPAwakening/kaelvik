@@ -381,6 +381,7 @@ export const EXTENSION_LABELS: Record<ExtensionType, MessageKey> = {
   theme: "admin.pr.ext.theme",
   skill: "admin.pr.ext.skill",
   mcp: "admin.pr.ext.mcp",
+  integration: "ext.point.integration",
   sop: "admin.pr.ext.sop",
 };
 

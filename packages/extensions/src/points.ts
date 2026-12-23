@@ -19,6 +19,7 @@ export const EXTENSION_POINTS: Record<ExtensionType, ExtensionPointInfo> = {
   theme: { type: "theme", available: true },
   skill: { type: "skill", available: true },
   mcp: { type: "mcp", available: false },
+  integration: { type: "integration", available: true },
   sop: { type: "sop", available: false },
 };
 

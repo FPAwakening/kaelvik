@@ -37,7 +37,7 @@ AGPL-3.0, see [LICENSE](LICENSE).
 
 - A first-party agent engine (`packages/engine`): the conversation loop, model client and tool protocol.
 - The security core (`crates/core`): workspace path limits, encrypted session storage, an audit log, credential scanning before submit. macOS, Windows and Linux each confine commands, to different degrees; `network.state` and the confirmation card report what actually holds. See “Command confinement” below.
-- The desktop app (`apps/desktop`): a multi-project workbench, conversations and isolated worktrees, permission prompts, a command palette, an extension market, and offline updates.
+- The desktop app (`apps/desktop`): a multi-project workbench, conversations and isolated worktrees, permission prompts, a command palette, an Extension Center with optional Magpie integration, and offline updates.
 - The command-line agent (`apps/cli`): the same engine, tools and security core as the desktop, and it can sign in to the control plane.
 - The control plane (`apps/server`) and admin console: GitHub / generic OIDC sign-in, device registration and binding, signed policy bundles, project roles, submission review, a model gateway, a hash-chained audit log, the unattended runner, and interactive approvals on Feishu, WeCom and DingTalk.
 - Git integration: three review paths — a GitHub App, GitLab project tokens, and short-lived Gitea task tokens ([ADR 0020](docs/adr/0020-gitea-code-host.md)). An optional PR/MR review bot is described in [ADR 0011](docs/adr/0011-automatic-pull-request-review.md).
