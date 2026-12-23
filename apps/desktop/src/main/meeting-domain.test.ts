@@ -183,6 +183,156 @@ describe("meeting rounds", () => {
   });
 });
 
+describe("changing position", () => {
+  function thirdRound() {
+    const m = proposals();
+    transition(m, { type: "round" }, catalog);
+    receive(m, "dev", "plan", "#2 怎么识别？ [revise: #2]", catalog);
+    receive(m, "qa", "check", "#1 会误拦第二笔退款", catalog);
+    complete(m);
+    transition(m, { type: "round" }, catalog);
+    return m;
+  }
+  const said = (m: ReturnType<typeof createMeeting>) => m.speeches.at(-1);
+
+  it("asks for a reason to change only once a seat has a proposal of its own to change", () => {
+    const m = proposals();
+    transition(m, { type: "round" }, catalog);
+    expect(requestFor(m, "dev", catalog, mask).system).not.toContain("[retain]");
+    receive(m, "dev", "plan", "#2 怎么识别？ [revise: #2]", catalog);
+    expect(said(m)?.stance).toBeUndefined();
+    expect(said(m)?.text).toContain("[revise: #2]");
+    const third = requestFor(thirdRound(), "dev", catalog, mask).system;
+    expect(third).toContain("never because others agree");
+    expect(third).toContain("[retain]");
+  });
+
+  it("records the stance with the statement named as its reason and keeps the line out of the text", () => {
+    const m = thirdRound();
+    receive(m, "dev", "plan", "改用退款申请号。\n\n**[revise: #4]**", catalog);
+    expect(said(m)).toMatchObject({
+      text: "改用退款申请号。",
+      refs: [4],
+      stance: { kind: "revise", basis: [4] },
+    });
+    const host = structuredClone(m);
+    complete(host);
+    transition(host, { type: "summary" }, catalog);
+    expect(body(host, "host").previous.at(-1).stance).toEqual({ kind: "revise", basis: [4] });
+  });
+
+  it("does not accept a made-up, own or unheard reason, and does not reject the statement for it", () => {
+    for (const [line, stance] of [
+      ["[withdraw: #99]", { kind: "withdraw", basis: [] }],
+      ["[revise: #3]", { kind: "revise", basis: [] }],
+      ["[revise: user]", { kind: "revise", basis: [] }],
+      ["[revise]", { kind: "revise", basis: [] }],
+      ["【修改：#4】", { kind: "revise", basis: [4] }],
+      ["[retain].", { kind: "retain", basis: [] }],
+    ] as const) {
+      const m = thirdRound();
+      receive(m, "dev", "plan", `#4 说明了问题。\n${line}`, catalog);
+      expect(said(m)?.stance, line).toEqual(stance);
+    }
+    const m = thirdRound();
+    m.notes.push({ round: 3, target: "", text: "不能加中间件" });
+    receive(m, "dev", "plan", "撤回方案。\n[withdraw: user]", catalog);
+    expect(said(m)?.stance).toEqual({ kind: "withdraw", basis: [], user: true });
+  });
+
+  it("accepts a statement without the line and rejects one that is only the line", () => {
+    const m = thirdRound();
+    receive(m, "dev", "plan", "#4 我保留方案", catalog);
+    expect(said(m)?.stance).toBeUndefined();
+    expect(() => receive(m, "qa", "check", "[retain]", catalog)).toThrow();
+  });
+});
+
+describe("findings beside the minutes", () => {
+  const conclude = (block: object | string) => {
+    const m = proposals();
+    transition(m, { type: "summary" }, catalog);
+    const json = typeof block === "string" ? block : JSON.stringify(block);
+    receive(m, "host", "plan", `按申请号去重 #1\n\n\`\`\`json\n${json}\n\`\`\``, catalog);
+    return m;
+  };
+  const dispute = {
+    topic: "幂等键",
+    positions: [
+      { view: "订单号", refs: ["#1"] },
+      { view: "申请号", refs: [2] },
+    ],
+    settle: "回放一次分次退款",
+  };
+
+  it("keeps disagreements between seats and minority views that point at real statements", () => {
+    const m = conclude({
+      conclusion: "先按申请号",
+      disputes: [
+        dispute,
+        {
+          ...dispute,
+          topic: "同一席的两句话",
+          positions: [dispute.positions[0], { view: "x", refs: [1] }],
+        },
+        {
+          ...dispute,
+          topic: "没有出处",
+          positions: [dispute.positions[0], { view: "x", refs: [77] }],
+        },
+        null,
+      ],
+      minority: [{ view: "暂不改动", reason: "风险未评估", refs: [2] }, { view: "无出处" }],
+      overturn: "渠道不返回申请号",
+      tasks: [{ title: "跟进", text: "补测试", refs: [2] }],
+    });
+    expect(m.summary).toBe("按申请号去重 #1");
+    expect(m.tasks).toHaveLength(1);
+    expect(m.findings).toEqual({
+      conclusion: "先按申请号",
+      disputes: [
+        {
+          topic: "幂等键",
+          positions: [
+            { view: "订单号", refs: [1] },
+            { view: "申请号", refs: [2] },
+          ],
+          settle: "回放一次分次退款",
+        },
+      ],
+      minority: [{ view: "暂不改动", reason: "风险未评估", refs: [2] }],
+      overturn: "渠道不返回申请号",
+      dropped: 3,
+    });
+  });
+
+  it("keeps the minutes when the block is broken, old or of the wrong shape", () => {
+    expect(conclude('{"disputes":[oops]}')).toMatchObject({ summary: "按申请号去重 #1" });
+    expect(conclude('{"disputes":[oops]}').findings).toBeUndefined();
+    expect(conclude({ tasks: [] }).findings).toBeUndefined();
+    expect(conclude({ tasks: [], disputes: "none", minority: 3 }).findings).toEqual({
+      conclusion: "",
+      disputes: [],
+      minority: [],
+      overturn: "",
+      dropped: 0,
+    });
+  });
+
+  it("throws the findings away with the minutes a late question supersedes", () => {
+    const m = conclude({ disputes: [dispute] });
+    expect(m.findings?.disputes).toHaveLength(1);
+    m.closing = true;
+    m.status = "waiting";
+    transition(
+      m,
+      { type: "interject", text: "再想想", quote: 0, target: "dev", immediate: false },
+      catalog,
+    );
+    expect(m.findings).toBeUndefined();
+  });
+});
+
 describe("meeting handoff", () => {
   it("rejects cycles, duplicate ids, forged results and repeated sends", () => {
     const m = proposals();

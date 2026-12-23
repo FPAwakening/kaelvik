@@ -1,5 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { type MeetingDraft, type MeetingView, type Seat, titleOf } from "../../meetings.js";
+import {
+  type MeetingDraft,
+  type MeetingView,
+  type Seat,
+  sameModel,
+  titleOf,
+} from "../../meetings.js";
 import { Icon } from "./Icon.js";
 import { useT } from "./i18n.js";
 import { Avatar, DeleteMeeting, MeetingDialog, ModelSelect, modelName } from "./MeetingParts.js";
@@ -412,6 +418,12 @@ export function MeetingSetup({
                       {t("meet.add")}
                     </button>
                   </div>
+                  {sameModel(seats) && (
+                    <small data-meet="one-model">
+                      <Icon name="warn" />
+                      {t(view.models.length > 1 ? "meet.oneModel" : "meet.onlyModel")}
+                    </small>
+                  )}
                   {seats.length > 0 && (
                     <div className="mt-card mt-table">
                       {seats.map((s, index) => (

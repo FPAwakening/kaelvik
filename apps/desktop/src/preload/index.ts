@@ -127,6 +127,7 @@ const bridge: Bridge = {
   takeoverRunnerTask: (id) => ipcRenderer.invoke("runner:takeover", id),
   schedules: () => ipcRenderer.invoke("schedules:list"),
   meetingView: (project) => ipcRenderer.invoke("meetings:list", project),
+  meetingContext: (project, id) => ipcRenderer.invoke("meetings:context", project, id),
   meeting: (request) => ipcRenderer.invoke("meetings:act", request),
   createSchedule: (input) => ipcRenderer.invoke("schedules:create", input),
   setScheduleEnabled: (id, enabled) => ipcRenderer.invoke("schedules:setEnabled", id, enabled),

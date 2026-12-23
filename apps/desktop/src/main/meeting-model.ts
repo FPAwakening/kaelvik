@@ -11,6 +11,7 @@ import {
   minutesBody,
   type RecordState,
   requestFor,
+  splitStance,
 } from "./meeting-domain.js";
 import { RunSpend } from "./run-spend.js";
 import { DEFAULT_DLP, resolveDlp } from "./settings.js";
@@ -79,8 +80,10 @@ function withoutThinking(raw: string) {
 export function publicDraft(raw: string, summary = false): string {
   const value = withoutThinking(raw);
   const data = (summary ? minutesBody(value) : value).replace(/^\x60{3}(?:json)?\s*/i, "");
-  if (!data.startsWith("{"))
-    return data.startsWith("\x60") || data.startsWith("<think") ? "" : data;
+  if (!data.startsWith("{")) {
+    if (data.startsWith("\x60") || data.startsWith("<think")) return "";
+    return summary ? data : splitStance(data).text;
+  }
   const match = (
     summary
       ? /"summary"\s*:\s*"((?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-f]{4}))*)/i

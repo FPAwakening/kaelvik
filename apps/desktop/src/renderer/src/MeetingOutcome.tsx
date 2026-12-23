@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import type { MeetingTask } from "../../meetings.js";
 import { Icon } from "./Icon.js";
 import { useT } from "./i18n.js";
+import { MeetingFindings } from "./MeetingFindings.js";
 import { DeleteMeeting, ModelSelect, modelName } from "./MeetingParts.js";
 import type { MeetingProps } from "./Meetings.js";
 
@@ -165,6 +166,7 @@ export function MeetingOutcome(props: Props) {
                 .join(t("common.listSep"))}
             </small>
           )}
+          <MeetingFindings meeting={m} review={review} />
           <Minutes meeting={m} review={review} />
           <div className="mt-line">
             <h3>{t("meet.nextTasks")}</h3>

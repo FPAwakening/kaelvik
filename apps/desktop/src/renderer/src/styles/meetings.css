@@ -268,6 +268,50 @@
 .mt-prompt {
   margin-bottom: 8px;
 }
+.mt-context {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-s);
+  background: var(--mt-tint);
+}
+.meetings .mt-context textarea {
+  font-size: 13px;
+  resize: vertical;
+}
+.mt-prompt > small {
+  margin-bottom: 10px;
+}
+.mt-findings section > * + * {
+  margin-top: 8px;
+}
+.mt-findings ul {
+  padding-inline-start: 1.4em;
+  line-height: 1.75;
+  user-select: text;
+}
+.mt-findings li + li {
+  margin-top: 4px;
+}
+.mt-dispute + .mt-dispute {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.meetings button.mt-cite {
+  display: inline-flex;
+  min-height: 22px;
+  padding: 0 4px;
+}
+.meetings small.mt-unsupported {
+  color: var(--warn);
+}
+.meetings .mt-message-meta .mt-stance.ok {
+  color: var(--add);
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+}
+.meetings .mt-message-meta .mt-stance.pending {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
 .mt-project {
   max-width: 36%;
 }

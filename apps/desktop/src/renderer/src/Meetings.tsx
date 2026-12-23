@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Meeting, MeetingAction, MeetingView } from "../../meetings.js";
+import {
+  budgetFor,
+  type Meeting,
+  type MeetingAction,
+  type MeetingContext,
+  type MeetingView,
+} from "../../meetings.js";
 import type { AppInfo } from "../../shared.js";
 import { Icon } from "./Icon.js";
 import { useLocale, useT } from "./i18n.js";
@@ -10,7 +16,9 @@ import "./styles/meetings.css";
 
 interface Props {
   info: AppInfo;
+  /** The conversation to land on the meeting of, or to discuss. */
   fromSession?: string | undefined;
+  discuss?: boolean | undefined;
   onProject: () => void;
   onSession: (id: string) => void;
   onSettings: () => void;
@@ -24,7 +32,7 @@ export interface MeetingProps {
   back: () => void;
 }
 
-const empty = (view: MeetingView, scene: string): Meeting => ({
+const empty = (view: MeetingView, scene: string, material = ""): Meeting => ({
   id: "",
   revision: 0,
   updated: 0,
@@ -46,9 +54,9 @@ const empty = (view: MeetingView, scene: string): Meeting => ({
   seats: [],
   rounds: 3,
   automatic: true,
-  budget: 60000,
+  budget: budgetFor(material),
   blind: true,
-  material: "",
+  material,
 });
 
 export function Meetings(props: Props) {
@@ -74,6 +82,7 @@ function Workspace({
   onSettings,
   onProject,
   fromSession,
+  discuss,
 }: Props & { project: string }) {
   const t = useT();
   const [view, setView] = useState<MeetingView>();
@@ -84,7 +93,29 @@ function Workspace({
   const inFlight = useRef(false);
   const saving = useRef<Promise<Meeting> | undefined>(undefined);
   const generation = useRef(0);
-  const origin = useRef(fromSession);
+  const origin = useRef(discuss ? undefined : fromSession);
+  const [context, setContext] = useState<MeetingContext>();
+  const [gathering, setGathering] = useState(discuss === true && !!fromSession);
+  useEffect(() => {
+    if (!discuss || !fromSession) return;
+    let current = true;
+    void window.kaelvik
+      .meetingContext(project, fromSession)
+      .then(
+        (found) => {
+          if (current) setContext(found);
+        },
+        (reason) => {
+          if (current) setError(String(reason));
+        },
+      )
+      .finally(() => {
+        if (current) setGathering(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [discuss, fromSession, project]);
   const [review, setReview] = useState<number>();
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
@@ -125,6 +156,7 @@ function Workspace({
     setReview(undefined);
     setManual(isManual);
     setMeeting(m);
+    if (m) setContext(undefined);
   };
   const act = async (action: MeetingAction, base = meeting): Promise<Meeting | undefined> => {
     if (!base) return;
@@ -218,10 +250,16 @@ function Workspace({
           onSettings={onSettings}
           onProject={onProject}
           open={open}
-          busy={busy}
-          start={(scene) => {
-            const base = empty(view, scene);
-            void act({ type: "recommend", draft: base, fill: false, start: true }, base);
+          busy={busy || gathering}
+          context={context}
+          onContext={setContext}
+          start={(scene, material) => {
+            const base = empty(view, scene, material);
+            void act({ type: "recommend", draft: base, fill: false, start: true }, base).then(
+              (started) => {
+                if (started) setContext(undefined);
+              },
+            );
           }}
         />
       ) : props.meeting.status === "draft" || props.meeting.phase === "recommend" ? (
@@ -269,6 +307,8 @@ function Library({
   onProject,
   open,
   busy,
+  context,
+  onContext,
   start,
 }: {
   view: MeetingView;
@@ -277,8 +317,11 @@ function Library({
   onProject: () => void;
   open: (m: Meeting) => void;
   busy: boolean;
-  start: (scene: string) => void;
+  context: MeetingContext | undefined;
+  onContext: (context: MeetingContext | undefined) => void;
+  start: (scene: string, material: string) => void;
 }) {
+  const material = context?.text.trim() ?? "";
   const t = useT();
   const locale = useLocale();
   const [filter, setFilter] = useState("all");
@@ -353,10 +396,47 @@ function Library({
             onChange={(e) => setScene(e.target.value)}
             placeholder={t("meet.hint")}
           />
+          {context && (
+            <div className="mt-context" data-meet="context">
+              <div className="mt-line">
+                <strong className="mt-grow clip">{t("meet.context")}</strong>
+                <button
+                  type="button"
+                  className="mt-text"
+                  data-meet="context-remove"
+                  onClick={() => onContext(undefined)}
+                >
+                  <Icon name="x" />
+                  {t("meet.contextRemove")}
+                </button>
+              </div>
+              <textarea
+                rows={6}
+                maxLength={50000}
+                data-meet="context-text"
+                aria-label={t("meet.context")}
+                value={context.text}
+                onChange={(e) => onContext({ ...context, text: e.target.value })}
+              />
+              <small>
+                {t(context.turns ? "meet.contextHint" : "meet.contextEmpty", {
+                  count: context.turns,
+                })}
+                {context.omitted > 0 && ` ${t("meet.contextOmitted", { count: context.omitted })}`}
+                {context.masked > 0 && ` ${t("meet.contextMasked", { count: context.masked })}`}
+              </small>
+            </div>
+          )}
+          {view.models.length === 1 && (
+            <small data-meet="one-model">
+              <Icon name="warn" />
+              {t("meet.onlyModel")}
+            </small>
+          )}
           <div className="mt-line">
             <small className="mt-grow">
               <Icon name="lock" />
-              {t("meet.startHint")}
+              {t("meet.startHint", { tokens: budgetFor(material).toLocaleString() })}
             </small>
             {view.models.length === 0 ? (
               <button type="button" onClick={onSettings}>
@@ -364,7 +444,12 @@ function Library({
               </button>
             ) : (
               <>
-                <button type="button" data-meet="new" onClick={() => open(empty(view, scene))}>
+                <button
+                  type="button"
+                  data-meet="new"
+                  disabled={busy}
+                  onClick={() => open(empty(view, scene, material))}
+                >
                   <Icon name="sliders" />
                   {t("meet.custom")}
                 </button>
@@ -373,7 +458,7 @@ function Library({
                   type="button"
                   data-meet="direct"
                   disabled={!scene.trim() || busy || !view.main}
-                  onClick={() => start(scene)}
+                  onClick={() => start(scene, material)}
                 >
                   <Icon name="right" />
                   {t("meet.start")}

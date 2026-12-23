@@ -19,6 +19,7 @@ export function SessionHead({
   contextUsed,
   sessionId,
   onMeeting,
+  onDiscuss,
   sessionTitle,
   onRenamed,
   worktree,
@@ -34,6 +35,7 @@ export function SessionHead({
   contextUsed: number;
   sessionId: string | undefined;
   onMeeting?: (() => void) | undefined;
+  onDiscuss?: (() => void) | undefined;
   sessionTitle: string | undefined;
   onRenamed: (() => void) | undefined;
   worktree: WorktreeInfo | null;
@@ -192,6 +194,18 @@ export function SessionHead({
         <span className="pill wt" title={t("sess.worktree.title", { path: worktree.path })}>
           <Icon name="branch" size={12} /> {worktree.branch}
         </span>
+      )}
+      {onDiscuss && !onMeeting && items.some((item) => item.kind === "user") && (
+        <button
+          type="button"
+          className="btn grow"
+          data-meet="discuss"
+          title={t("meet.fromChat")}
+          onClick={onDiscuss}
+        >
+          <Icon name="meetings" />
+          {t("meet.discuss")}
+        </button>
       )}
       <button
         type="button"

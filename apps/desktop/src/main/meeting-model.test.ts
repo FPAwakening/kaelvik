@@ -63,6 +63,9 @@ describe("meeting model policy", () => {
     expect(publicDraft("<think>private</think> 正文")).toBe("正文");
     expect(publicDraft('{"tasks":[{"text":"后续工作"}],"summary":"纪要', true)).toBe("纪要");
     expect(publicDraft('## 结论\n#1 存疑\n```json\n{"tasks":[', true)).toBe("## 结论\n#1 存疑");
+    expect(publicDraft('## 结论\n```json\n{"conclusion":"先', true)).toBe("## 结论");
+    expect(publicDraft("改用申请号\n[revise: #")).toBe("改用申请号");
+    expect(publicDraft("改用申请号\n[revise: #4]")).toBe("改用申请号");
     expect(publicDraft('{"text":"分行\n继续')).toBe("分行\n继续");
   });
   it("defers a parallel call until the first charge settles when a cost cap is set", async () => {

@@ -28,6 +28,22 @@ export interface Speech {
   text: string;
   refs: number[];
   kind: string;
+  stance?: {
+    kind: "retain" | "revise" | "withdraw";
+    /** Statements by other seats named as the reason. */
+    basis: number[];
+    /** The reason named was something the person said. */
+    user?: true;
+  };
+}
+/** What the host lists beside the minutes. Every entry points at statements that were made. */
+export interface Findings {
+  conclusion: string;
+  disputes: { topic: string; positions: { view: string; refs: number[] }[]; settle: string }[];
+  minority: { view: string; reason: string; refs: number[] }[];
+  overturn: string;
+  /** Entries left out because they cited no valid statement. */
+  dropped: number;
 }
 export interface MeetingTask {
   modelId?: string;
@@ -83,6 +99,7 @@ export interface Meeting extends MeetingDraft {
   skipped: string[];
   notes: { round: number; target: string; text: string }[];
   summary: string;
+  findings?: Findings;
   tasks: MeetingTask[];
   tokens: number;
   calls: number;
@@ -120,6 +137,26 @@ export type MeetingAction =
   | { type: "accept"; task: string }
   | { type: "delete" };
 export type MeetingRequest = MeetingAction & { project: string; id: string; revision: number };
+
+/** An excerpt of a conversation, masked, for the person to check before a meeting sees it. */
+export interface MeetingContext {
+  text: string;
+  /** Turns the excerpt covers, and earlier ones that did not fit. */
+  turns: number;
+  omitted: number;
+  masked: number;
+}
+
+/** Two or more seats that all speak through one model. */
+export function sameModel(rows: readonly { model: string }[]): boolean {
+  return rows.length > 1 && !!rows[0]?.model && rows.every((row) => row.model === rows[0]?.model);
+}
+
+export const BASE_BUDGET = 60_000;
+/** The excerpt goes out with every request, so the ceiling grows with it. */
+export function budgetFor(material: string): number {
+  return Math.min(2_000_000, BASE_BUDGET + Math.ceil((material.length * 12) / 10_000) * 10_000);
+}
 
 /** A title for a meeting nobody named: the first sentence of its scene. */
 export function titleOf(scene: string): string {

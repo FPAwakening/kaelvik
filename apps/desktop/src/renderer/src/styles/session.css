@@ -90,6 +90,10 @@
 .chat-head .grow {
   margin-left: auto;
 }
+.chat-head .grow ~ .grow {
+  margin-left: 0;
+}
+.chat-head [data-meet="discuss"],
 #open-browser {
   display: inline-flex;
   align-items: center;

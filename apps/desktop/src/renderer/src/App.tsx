@@ -113,6 +113,8 @@ export function App() {
   const [earlier, setEarlier] = useState(0);
   const [activeSessionId, setActiveSessionId] = useState<string>();
   const [meetingSource, setMeetingSource] = useState<string>();
+  /** The meetings page was opened to discuss that conversation, not to go back to its meeting. */
+  const [discuss, setDiscuss] = useState(false);
   const [linkedSession, setLinkedSession] = useState<string>();
   const [windowBlurred, setWindowBlurred] = useState(false);
   const [handoff, setHandoff] = useState<{ id: number; text: string }>();
@@ -192,8 +194,9 @@ export function App() {
     return () => unsubscribe();
   }, [refreshStats]);
 
-  const open = (next: View, fromSession?: string) => {
+  const open = (next: View, fromSession?: string, discuss = false) => {
     setMeetingSource(fromSession);
+    setDiscuss(discuss);
     setView(next);
     refreshStats();
   };
@@ -996,6 +999,7 @@ export function App() {
             key={JSON.stringify([info.workspace, auth.user?.login])}
             info={info}
             fromSession={meetingSource}
+            discuss={discuss}
             onSession={(id) => {
               setLinkedSession(id);
               void openSession(id);
@@ -1064,6 +1068,7 @@ export function App() {
                 ? () => open("meetings", activeSessionId)
                 : undefined
             }
+            onDiscuss={activeSessionId ? () => open("meetings", activeSessionId, true) : undefined}
             sessionTitle={sessions.find((item) => item.id === activeSessionId)?.title}
             onRenamed={refreshStats}
             loading={opening !== undefined}

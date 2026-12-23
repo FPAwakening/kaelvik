@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  type Findings,
   type Meeting,
   type MeetingAction,
   type MeetingDraft,
@@ -316,6 +317,7 @@ export function transition(m: RecordState, a: MeetingAction, c: Catalog) {
     delete m.unsent;
     if (m.closing) {
       m.summary = "";
+      delete m.findings;
       m.tasks = [];
     }
     if (m.status === "paused") return;
@@ -502,8 +504,75 @@ function object(text: string): Record<string, unknown> | undefined {
   }
 }
 export function minutesBody(response: string) {
-  const fence = /\n[ \t]*\x60{3}json\s*(?=\{\s*"tasks")/i.exec(response);
+  const fence =
+    /\n[ \t]*\x60{3}json\s*(?=\{\s*"(?:tasks|conclusion|disputes|minority|overturn)")/i.exec(
+      response,
+    );
   return fence ? response.slice(0, fence.index).trim() : response.trim();
+}
+const STANCE_WORDS = {
+  retain: "retain",
+  revise: "revise",
+  withdraw: "withdraw",
+  保留: "retain",
+  修改: "revise",
+  撤回: "withdraw",
+} as const;
+const STANCE_LINE =
+  /\s*[*_`]*[[【]\s*(retain|revise|withdraw|保留|修改|撤回)\s*(?:[:：,，]([^\]】\n]*))?(?:[\]】][*_`.。]*\s*)?$/i;
+/** Cuts the stance line off the end of a statement, whole or still being written. */
+export function splitStance(text: string) {
+  const match = STANCE_LINE.exec(text);
+  if (!match?.[1]) return { text };
+  return {
+    text: text.slice(0, match.index).trimEnd(),
+    kind: STANCE_WORDS[match[1].toLowerCase() as keyof typeof STANCE_WORDS],
+    reason: match[2] ?? "",
+  };
+}
+function takesStance(m: RecordState, seat: string) {
+  return (
+    m.phase === "round" && m.round > 2 && m.speeches.some((s) => s.seat === seat && !s.answers)
+  );
+}
+function findings(data: Record<string, unknown>, speeches: Speech[]): Findings | undefined {
+  if (!["conclusion", "disputes", "minority", "overturn"].some((key) => key in data)) return;
+  const rows = (value: unknown): Record<string, unknown>[] =>
+    Array.isArray(value) ? value.filter((v) => v !== null && typeof v === "object") : [];
+  const speaker = (id: number) => speeches.find((s) => s.id === id)?.seat;
+  const offered = { disputes: rows(data.disputes), minority: rows(data.minority) };
+  const disputes = offered.disputes
+    .map((v) => ({
+      topic: clip(v.topic, 300),
+      positions: rows(v.positions)
+        .slice(0, 5)
+        .map((p) => ({ view: clip(p.view, 600), refs: refs(p.refs, speeches) }))
+        .filter((p) => p.view && p.refs.length),
+      settle: clip(v.settle, 600),
+    }))
+    .filter(
+      (v) =>
+        v.topic &&
+        v.positions.length > 1 &&
+        new Set(v.positions.flatMap((p) => p.refs.map(speaker))).size > 1,
+    )
+    .slice(0, 8);
+  const minority = offered.minority
+    .map((v) => ({
+      view: clip(v.view, 600),
+      reason: clip(v.reason, 600),
+      refs: refs(v.refs, speeches),
+    }))
+    .filter((v) => v.view && v.refs.length)
+    .slice(0, 8);
+  return {
+    conclusion: clip(data.conclusion, 1000),
+    disputes,
+    minority,
+    overturn: clip(data.overturn, 1000),
+    dropped:
+      offered.disputes.length - disputes.length + (offered.minority.length - minority.length),
+  };
 }
 function fixed(m: RecordState) {
   return m.seats.filter((s) => m.fill || s.locked);
@@ -559,6 +628,7 @@ export function requestFor(m: RecordState, seat: string, c: Catalog, mask: Mask,
     ...(m.blind ? {} : { model: c.models.find((v) => v.id === s.model)?.name }),
     text: s.text,
     refs: s.refs,
+    ...(s.stance ? { stance: s.stance } : {}),
   }));
   const shared = {
     material: m.material,
@@ -578,7 +648,7 @@ export function requestFor(m: RecordState, seat: string, c: Catalog, mask: Mask,
   };
   if (summary)
     return make(
-      'Start with concise minutes in plain Markdown, based only on public statements. Cite only ids from previous using # followed by the id. Include user interventions, explain their impact and distinguish unanswered questions from decisions. Show proposed decisions and assumptions, revisions, unresolved questions, missing participants and tests NOT yet run. Never count silence as agreement. End with a single fenced json block on its own lines containing {"tasks":[{"title":"short","text":"scope, deliverable and acceptance criteria","refs":[]}]}. Fill refs with relevant numeric ids from previous. At most 6 tasks. Do not assign or execute them.',
+      'Start with concise minutes in plain Markdown, based only on public statements. Cite only ids from previous using # followed by the id. Include user interventions, explain their impact and distinguish unanswered questions from decisions. Show proposed decisions and assumptions, revisions, unresolved questions, missing participants and tests NOT yet run. Never count silence as agreement, and never treat agreement as evidence: give no vote counts or confidence percentages. End with a single fenced json block on its own lines containing {"tasks":[{"title":"short","text":"scope, deliverable and acceptance criteria","refs":[]}],"conclusion":"one or two sentences","disputes":[{"topic":"what is still disagreed on","positions":[{"view":"one side","refs":[]},{"view":"the other side","refs":[]}],"settle":"the evidence or test that would decide it"}],"minority":[{"view":"a view the conclusion does not follow","reason":"why not","refs":[]}],"overturn":"what would reverse the conclusion"}. Fill refs with relevant numeric ids from previous. disputes holds only what stayed open, with positions taken by different speakers. minority holds views the conclusion rejects, even when one participant alone held them, with the reason for rejecting them; do not repeat a disputed view there. Use an empty list when there is none. At most 6 tasks. Do not assign or execute them.',
       { ...shared, rounds: m.round, planned: m.rounds, missing: m.skipped.map((s) => label(m, s)) },
     );
   const role = m.seats.find((s) => s.id === seat);
@@ -598,12 +668,16 @@ export function requestFor(m: RecordState, seat: string, c: Catalog, mask: Mask,
         : m.round === 1
           ? "Propose independently. Give one concrete idea and how to verify it. Do not cite any statements."
           : m.round === 2 && proposal
-            ? `Start with ${targets} and directly challenge that participant with a counterexample, specific question or reasoned agreement.`
+            ? `Start with ${targets} and directly challenge that participant with the strongest objection you can support: a counterexample or a specific question. If you find none, name the condition under which the proposal would fail and how to check it.`
             : targets
               ? `Reply to ${targets}. Cite each question by number and retain, revise or withdraw your proposal with reasons.`
               : "State how to verify your proposal and mention any unresolved concern.";
+  const stance = takesStance(m, seat)
+    ? " Change your position only for a specific counterexample, constraint or fact, never because others agree or to reach consensus. After your message, add one last line saying what you did with your own proposal: [retain], [revise: #id] or [withdraw: #id], where #id is the statement by another participant that changed your mind, or the word user if it was a user intervention or note. Keep the English words."
+    : "";
   return make(
     instruction +
+      stance +
       " Respect user interventions when revising your view. Speak as your role in 2–4 short sentences (up to 160 Chinese characters or 80 words). No introductions or model assignments. Use # followed by an actual previous id only for citations.",
     {
       ...shared,
@@ -660,7 +734,11 @@ export function receive(m: RecordState, seat: string, model: string, response: s
       "format",
     );
     const tail = response.trim().slice(body.length).trim();
-    const candidates = parsed?.tasks ?? (tail && object(tail)?.tasks);
+    const block = parsed ?? (tail ? object(tail) : undefined);
+    const candidates = block?.tasks;
+    const listed = block && findings(block, m.speeches);
+    if (listed) m.findings = listed;
+    else delete m.findings;
     const offered = Array.isArray(candidates) ? candidates : [];
     m.tasks = offered
       .slice(0, 6)
@@ -678,7 +756,9 @@ export function receive(m: RecordState, seat: string, model: string, response: s
     m.summary = summary;
     return;
   }
-  const text = clip(parsed?.text, 16000) || (!parsed ? response.trim() : "");
+  const whole = clip(parsed?.text, 16000) || (!parsed ? response.trim() : "");
+  const closing = takesStance(m, seat) ? splitStance(whole) : { text: whole };
+  const { text } = closing;
   ensure(text && !/^\s*[{]/.test(text), "format");
   const declared = [
     ...(Array.isArray(parsed?.refs) ? parsed.refs.map(referenceId) : []),
@@ -691,6 +771,21 @@ export function receive(m: RecordState, seat: string, model: string, response: s
       previous.some((s) => !s.answers && s.seat !== seat && cited.includes(s.id)),
       "format",
     );
+  let stance: Speech["stance"];
+  if (closing.kind) {
+    const basis = refs(
+      [...closing.reason.matchAll(/\d+/g)].map((match) => Number(match[0])),
+      previous.filter((s) => s.seat !== seat),
+    );
+    const spoke =
+      m.interventions?.length ||
+      m.notes.some((n) => n.round <= m.round && (!n.target || n.target === seat));
+    stance = {
+      kind: closing.kind,
+      basis,
+      ...(spoke && /user|用户/i.test(closing.reason) ? { user: true as const } : {}),
+    };
+  }
   const answers = m.interventions
     ?.filter((q) => m.responding?.includes(q.id) && q.remaining.includes(seat))
     .map((q) => q.id);
@@ -712,7 +807,8 @@ export function receive(m: RecordState, seat: string, model: string, response: s
     model,
     text,
     kind: clip(parsed?.kind, 40),
-    refs: cited,
+    refs: [...new Set([...cited, ...(stance?.basis ?? [])])],
+    ...(stance ? { stance } : {}),
   });
   m.speeches.sort((a, b) => a.id - b.id);
 }

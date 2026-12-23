@@ -1,7 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { gitBranch } from "@kaelvik/agent-runtime";
+import type { Message } from "@kaelvik/engine";
 import type {
   Meeting,
+  MeetingContext,
   MeetingRequest,
   MeetingStream,
   MeetingTarget,
@@ -11,6 +13,7 @@ import type {
 import { ctx, handle, runForProject } from "./context.js";
 import type { Host } from "./host.js";
 import { t } from "./i18n.js";
+import { conversationExcerpt } from "./meeting-context.js";
 import {
   createMeeting,
   dispatch,
@@ -34,6 +37,7 @@ import {
   type ResolveModel,
 } from "./meeting-model.js";
 import { MeetingRecords } from "./meeting-records.js";
+import { completeHistory } from "./session-history.js";
 
 function identity(host: Host, project: string) {
   ensure(
@@ -384,6 +388,24 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
     assertScope(store, project);
     return visible(m, jobs.get(m.id)?.streams);
   }
+  async function context(project: string, id: unknown): Promise<MeetingContext> {
+    const scope = identity(host, project);
+    ensure(typeof id === "string" && id);
+    const live = host.live.get(id);
+    const core = ctx().gateway;
+    let messages: readonly Message[] | undefined;
+    if (live) {
+      ensure(live.project === project, "denied");
+      if (await completeHistory(live)) messages = live.history;
+    } else if (core && host.storing()) messages = (await host.readConversation(core, id))?.messages;
+    ensure(identity(host, project) === scope, "denied");
+    if (!messages) throw new Error(t("main.session.readFail"));
+    const { redactor, internalDomains } = meetingGuard(host);
+    return conversationExcerpt(messages, (text) => redactor.mask(text, internalDomains()));
+  }
+  handle("meetings:context", (project: string, id: unknown) =>
+    runForProject(project, () => context(project, id)),
+  );
   handle("meetings:list", (project: string) => runForProject(project, () => view(project)));
   handle("meetings:act", (a: MeetingRequest) => runForProject(a.project, () => act(a)));
 }

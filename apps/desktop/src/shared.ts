@@ -18,7 +18,7 @@ import type {
   PolicyDlp,
   ProtectedPath,
 } from "@kaelvik/protocol";
-import type { Meeting, MeetingRequest, MeetingView } from "./meetings.js";
+import type { Meeting, MeetingContext, MeetingRequest, MeetingView } from "./meetings.js";
 import type { SkillDraft, SkillExport } from "./skill-source.js";
 
 /** Which slice of recorded usage a total covers. */
@@ -1001,6 +1001,8 @@ export interface Bridge {
   takeoverRunnerTask(id: string): Promise<{ ok: boolean; message: string; id?: string }>;
   /** The project's meetings (ADR 0138), with the models and target a follow-up can use. */
   meetingView(project: string): Promise<MeetingView>;
+  /** A masked excerpt of one conversation, for the person to check before a meeting gets it. */
+  meetingContext(project: string, id: string): Promise<MeetingContext>;
   /** Applies one change to a meeting. Rejects when it was made against an older revision. */
   meeting(request: MeetingRequest): Promise<Meeting>;
   /** The workspace's timed tasks, and which list they came from. */
