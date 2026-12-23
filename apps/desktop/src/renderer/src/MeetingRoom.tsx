@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { roundKind } from "../../meetings.js";
 import { Icon } from "./Icon.js";
 import { useT } from "./i18n.js";
-import { jump, MeetingChat } from "./MeetingChat.js";
+import { jump, MeetingChat, ROUND_LABEL } from "./MeetingChat.js";
 import { Avatar, DeleteMeeting, MeetingDialog, ModelSelect, modelName } from "./MeetingParts.js";
 import type { MeetingProps } from "./Meetings.js";
 export function MeetingRoom({
@@ -67,18 +68,11 @@ export function MeetingRoom({
   const final = m.round >= m.rounds;
   const answered = m.speeches.filter((s) => s.round === m.round && !s.answers).length;
   const failures = m.failures ?? [];
-  const label = (round: number) =>
-    t(
-      round === 1
-        ? "meet.proposal"
-        : round === 2
-          ? "meet.critique"
-          : round > m.rounds
-            ? "meet.follow"
-            : "meet.response",
-    );
+  const label = (round: number) => t(ROUND_LABEL[roundKind(round, m.rounds)]);
   const name = (id: string) => m.seats.find((s) => s.id === id)?.name ?? t("meet.host");
-  const refs = m.speeches.filter((s) => s.round === 2 && !s.answers && s.refs.length);
+  const refs = m.speeches.filter(
+    (s) => roundKind(s.round, m.rounds) === "critique" && !s.answers && s.refs.length,
+  );
   const queued = m.notes.filter((n) => n.round === m.round + 1);
   const rounds = Array.from({ length: Math.max(m.round, m.rounds) }, (_, i) => i + 1);
   const summary = () => {
@@ -110,24 +104,30 @@ export function MeetingRoom({
     } else if (!follow) write(note);
   };
   const transcript = useRef<HTMLDivElement>(null);
-  const last = useRef(0);
+  const seen = useRef<{ round: number; status: string; anchor: number } | undefined>(undefined);
+  // The meeting is polled and the scroll handler sets state, so this runs far more
+  // often than anything happens: it only moves the view when the round, the status
+  // or the anchor actually changed, or to follow new text while the person is at
+  // the bottom. Moving it on every render pulls the page back under their wheel.
   useLayoutEffect(() => {
     const panel = transcript.current;
     if (!panel) return;
+    const before = seen.current;
+    seen.current = { round: m.round, status: m.status, anchor };
     if (anchor) {
-      jump(`mt-s-${anchor}`);
+      if (before?.anchor !== anchor) jump(`mt-s-${anchor}`);
       return;
     }
-    const changed = last.current !== m.round;
-    last.current = m.round;
+    const changed = before?.round !== m.round;
+    const moved = changed || before?.status !== m.status;
     if (paused) {
-      document.getElementById("mt-recovery")?.scrollIntoView({ block: "start" });
+      if (moved) document.getElementById("mt-recovery")?.scrollIntoView({ block: "start" });
       return;
     }
     if (history && (!changed || m.automatic)) return;
-    if (!running && !m.automatic && m.round > 1)
-      document.getElementById(`mt-r-${m.round}`)?.scrollIntoView({ block: "start" });
-    else if (!review) panel.scrollTop = panel.scrollHeight;
+    if (!running && !m.automatic && m.round > 1) {
+      if (moved) document.getElementById(`mt-r-${m.round}`)?.scrollIntoView({ block: "start" });
+    } else if (!review) panel.scrollTop = panel.scrollHeight;
   }, [m, paused, anchor, running, history, review]);
   useLayoutEffect(() => {
     if (queued.length) document.getElementById("mt-queued")?.scrollIntoView({ block: "end" });
@@ -661,7 +661,11 @@ export function MeetingRoom({
                       disabled={busy}
                       onClick={() => void act({ type: "round" })}
                     >
-                      {t(m.round === 1 ? "meet.askNext" : "meet.replyNext")}
+                      {t(
+                        roundKind(m.round + 1, m.rounds) === "critique"
+                          ? "meet.askNext"
+                          : "meet.replyNext",
+                      )}
                     </button>
                   ))}
                 <button

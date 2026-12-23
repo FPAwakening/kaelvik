@@ -278,6 +278,21 @@
   font-size: 13px;
   resize: vertical;
 }
+.mt-start-options {
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.meetings .mt-start-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.mt-start-options input {
+  width: 116px;
+}
 .mt-prompt > small {
   margin-bottom: 10px;
 }

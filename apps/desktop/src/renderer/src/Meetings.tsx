@@ -10,6 +10,7 @@ import type { AppInfo } from "../../shared.js";
 import { Icon } from "./Icon.js";
 import { useLocale, useT } from "./i18n.js";
 import { MeetingOutcome } from "./MeetingOutcome.js";
+import { RoundsSelect } from "./MeetingParts.js";
 import { MeetingRoom } from "./MeetingRoom.js";
 import { MeetingSetup } from "./MeetingSetup.js";
 import "./styles/meetings.css";
@@ -253,8 +254,8 @@ function Workspace({
           busy={busy || gathering}
           context={context}
           onContext={setContext}
-          start={(scene, material) => {
-            const base = empty(view, scene, material);
+          start={(scene, material, rounds, budget) => {
+            const base = { ...empty(view, scene, material), rounds, budget };
             void act({ type: "recommend", draft: base, fill: false, start: true }, base).then(
               (started) => {
                 if (started) setContext(undefined);
@@ -319,9 +320,14 @@ function Library({
   busy: boolean;
   context: MeetingContext | undefined;
   onContext: (context: MeetingContext | undefined) => void;
-  start: (scene: string, material: string) => void;
+  start: (scene: string, material: string, rounds: number, budget: number) => void;
 }) {
   const material = context?.text.trim() ?? "";
+  const [rounds, setRounds] = useState(3);
+  /** Unset until the person types a limit: until then it follows the rounds and the excerpt. */
+  const [limit, setLimit] = useState<number>();
+  const budget = limit ?? budgetFor(material, rounds);
+  const fits = Number.isInteger(budget) && budget >= 1000 && budget <= 2_000_000;
   const t = useT();
   const locale = useLocale();
   const [filter, setFilter] = useState("all");
@@ -433,10 +439,35 @@ function Library({
               {t("meet.onlyModel")}
             </small>
           )}
+          <div className="mt-line mt-start-options">
+            <label htmlFor="mt-start-rounds">
+              {t("meet.rounds")}
+              <RoundsSelect
+                id="mt-start-rounds"
+                value={rounds}
+                onChange={setRounds}
+                disabled={busy}
+              />
+            </label>
+            <label>
+              {t("meet.budget")}
+              <input
+                type="number"
+                data-meet="start-budget"
+                min="1000"
+                max="2000000"
+                step="1000"
+                value={budget || ""}
+                disabled={busy}
+                aria-invalid={!fits}
+                onChange={(e) => setLimit(Number(e.target.value))}
+              />
+            </label>
+          </div>
           <div className="mt-line">
             <small className="mt-grow">
               <Icon name="lock" />
-              {t("meet.startHint", { tokens: budgetFor(material).toLocaleString() })}
+              {t("meet.startHint", { rounds, tokens: budget.toLocaleString() })}
             </small>
             {view.models.length === 0 ? (
               <button type="button" onClick={onSettings}>
@@ -448,7 +479,13 @@ function Library({
                   type="button"
                   data-meet="new"
                   disabled={busy}
-                  onClick={() => open(empty(view, scene, material))}
+                  onClick={() =>
+                    open({
+                      ...empty(view, scene, material),
+                      rounds,
+                      budget: fits ? budget : budgetFor(material, rounds),
+                    })
+                  }
                 >
                   <Icon name="sliders" />
                   {t("meet.custom")}
@@ -457,8 +494,8 @@ function Library({
                   className="mt-primary"
                   type="button"
                   data-meet="direct"
-                  disabled={!scene.trim() || busy || !view.main}
-                  onClick={() => start(scene, material)}
+                  disabled={!scene.trim() || busy || !view.main || !fits}
+                  onClick={() => start(scene, material, rounds, budget)}
                 >
                   <Icon name="right" />
                   {t("meet.start")}

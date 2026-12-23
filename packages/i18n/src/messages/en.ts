@@ -608,7 +608,7 @@ export const en: Messages = {
   "meet.start": "Start now",
   "meet.custom": "Customize",
   "meet.startHint":
-    "The main model picks 2–5 roles, then 3 rounds and the minutes run on their own, up to {tokens} tokens. Your description and the statements are masked, then shared between the models. No files change.",
+    "The main model picks 2–5 roles, then {rounds} rounds and the minutes run on their own, up to {tokens} tokens. Your description and the statements are masked, then shared between the models. No files change.",
   "meet.startNext": "The discussion starts as soon as the roles are ready.",
   "meet.project": "Project meetings",
   "meet.find": "Search topics and minutes",
@@ -737,6 +737,8 @@ export const en: Messages = {
   "meet.again": "Retry missing replies",
   "meeting.truncated":
     "Output limit reached. Increase the model’s output limit or lower reasoning effort.",
+  "meeting.truncatedBudget":
+    "The reply used up what is left of this meeting’s token limit. Raise the limit and retry.",
   "meeting.noAnswer": "No final answer after reasoning. Lower reasoning effort or switch models.",
   "meeting.http": "Model service returned HTTP {code}. Check the connection and model settings.",
   "meeting.timeout":
@@ -776,8 +778,9 @@ export const en: Messages = {
   "meet.test.output": "Specify steps, expected results and acceptance criteria.",
   "meet.confirmTitle": "Review discussion scope",
   "meet.rounds": "Rounds",
-  "meet.standard": "Standard · 3 rounds",
-  "meet.short": "Quick · 2 rounds",
+  "meet.roundsCount": "{count} rounds",
+  "meet.roundsHint":
+    "Round 1 is independent proposals; after that, challenges and replies alternate.",
   "meet.budget": "Token limit",
   "meet.blind": "Hide other model names during review",
   "meet.material": "Shared excerpts (optional)",

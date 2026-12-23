@@ -1,7 +1,38 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import type { MeetingView } from "../../meetings.js";
+import { MAX_ROUNDS, type MeetingView, MIN_ROUNDS } from "../../meetings.js";
 import { Icon } from "./Icon.js";
 import { useT } from "./i18n.js";
+
+export function RoundsSelect({
+  id,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  id: string;
+  value: number;
+  onChange: (rounds: number) => void;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  return (
+    <select
+      id={id}
+      data-meet="rounds"
+      aria-label={t("meet.rounds")}
+      title={t("meet.roundsHint")}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(Number(e.target.value))}
+    >
+      {Array.from({ length: MAX_ROUNDS - MIN_ROUNDS + 1 }, (_, i) => MIN_ROUNDS + i).map((n) => (
+        <option key={n} value={n}>
+          {t("meet.roundsCount", { count: n })}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export function modelName(view: MeetingView, id: string) {
   return view.models.find((m) => m.id === id)?.name ?? id;

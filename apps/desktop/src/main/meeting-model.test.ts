@@ -175,6 +175,35 @@ describe("meeting model policy", () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
+  it("gives the minutes more room, and says when a cut reply ran out of the meeting's tokens", async () => {
+    const { host, m } = setup();
+    m.phase = "summary";
+    const limits: number[] = [];
+    const resolve = (_: unknown, _id: string, limit: number) => {
+      limits.push(limit);
+      return {
+        async *stream() {
+          yield { type: "text_delta" as const, text: "## 纪要" };
+          yield {
+            type: "finish" as const,
+            stopReason: "length" as const,
+            content: [],
+            usage: { inputTokens: 10, outputTokens: limit, cachedInputTokens: 0 },
+          };
+        },
+      };
+    };
+    const minutes = () =>
+      discuss(host, resolve, "P", m, "host", meetingCatalog(host), new AbortController().signal);
+    await expect(minutes()).rejects.toThrow(/剩余的用量/);
+    (host.settings as { budgets?: unknown }).budgets = undefined;
+    m.budget = 200000;
+    m.tokens = 0;
+    await expect(minutes()).rejects.toThrow(/最大输出/);
+    expect(limits[0]).toBeLessThan(4000);
+    expect(limits[1]).toBe(16384);
+  });
+
   it("honors signed masking, sends no tools and records even a malformed model response", async () => {
     const { host, m, finish } = setup();
     let wire = "";

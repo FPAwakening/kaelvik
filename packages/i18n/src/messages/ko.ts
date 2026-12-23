@@ -597,7 +597,7 @@ export const ko: Messages = {
   "meet.start": "바로 시작",
   "meet.custom": "직접 구성",
   "meet.startHint":
-    "메인 모델이 역할 2~5개를 정하고, 이어서 3라운드 토론과 회의록 작성까지 자동으로 진행합니다(한도 {tokens} tokens). 설명과 발언은 마스킹 후 참여 모델끼리 공유되며 파일은 변경하지 않습니다.",
+    "메인 모델이 역할 2~5개를 정하고, 이어서 {rounds}라운드 토론과 회의록 작성까지 자동으로 진행합니다(한도 {tokens} tokens). 설명과 발언은 마스킹 후 참여 모델끼리 공유되며 파일은 변경하지 않습니다.",
   "meet.startNext": "역할이 준비되면 토론이 자동으로 시작됩니다.",
   "meet.project": "프로젝트 회의",
   "meet.find": "주제 및 회의록 검색",
@@ -725,6 +725,8 @@ export const ko: Messages = {
   "meet.fragment": "미완성 메시지는 이후 토론에서 제외됩니다",
   "meet.again": "미완료 발언 재시도",
   "meeting.truncated": "출력 한도에 도달했습니다. 최대 출력을 높이거나 추론 강도를 낮추세요.",
+  "meeting.truncatedBudget":
+    "이 회의에 남은 토큰 한도를 모두 썼습니다. 한도를 높인 뒤 다시 시도하세요.",
   "meeting.noAnswer": "추론 후 본문이 없습니다. 추론 강도를 낮추거나 모델을 바꾸세요.",
   "meeting.http": "모델 서비스가 HTTP {code}을 반환했습니다. 연결과 설정을 확인하세요.",
   "meeting.timeout": "발언 하나가 10분을 넘겨 중지했습니다. 다시 시도하거나 모델을 바꾸세요.",
@@ -763,8 +765,8 @@ export const ko: Messages = {
   "meet.test.output": "재현 단계, 예상 결과와 합격 기준을 제시합니다.",
   "meet.confirmTitle": "회의 범위 확인",
   "meet.rounds": "토론 횟수",
-  "meet.standard": "기본 · 3회",
-  "meet.short": "빠른 토론 · 2회",
+  "meet.roundsCount": "{count}회",
+  "meet.roundsHint": "1회차는 각자 제안하고, 이후 상호 질의와 응답·수정을 번갈아 진행합니다.",
   "meet.budget": "토큰 한도",
   "meet.blind": "상호 평가 중 다른 모델 이름 숨기기",
   "meet.material": "공유할 발췌문 (선택)",

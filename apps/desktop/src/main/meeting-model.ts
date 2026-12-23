@@ -21,6 +21,9 @@ import { DEFAULT_DLP, resolveDlp } from "./settings.js";
 const LONGEST_REPLY_MS = 600_000;
 const RETRY_DELAY_MS = 2000;
 const LONGEST_RETRY_DELAY_MS = 30_000;
+/** What a discussion leaves untouched for the minutes, and the most the minutes may write. */
+const MINUTES_RESERVE = 6000;
+const MINUTES_OUTPUT = 16384;
 
 /** A failure that asking once more may well get past. */
 export class MeetingRetry extends Error {
@@ -135,11 +138,15 @@ export async function discuss(
   );
   const rates = profile ?? host.orgModel()?.models.find((v) => v.id === id);
   const context = rates?.contextTokens ?? info.contextTokens;
+  // The minutes also carry the findings block, so a discussion leaves them more
+  // than a short reply's worth of room.
   const reserve =
     m.phase === "summary" || m.phase === "recommend"
       ? 0
-      : Math.min(1024, Math.floor(m.budget / 10));
-  const limit = Math.floor(Math.min(8192, remaining - reserve - estimate, context - estimate));
+      : Math.min(MINUTES_RESERVE, Math.floor(m.budget / 10));
+  const ceiling = m.phase === "summary" ? MINUTES_OUTPUT : 8192;
+  const room = remaining - reserve - estimate;
+  const limit = Math.floor(Math.min(ceiling, room, context - estimate));
   if (limit < 64 && remaining < estimate + reserve + 64) {
     const gap = t("meeting.shortfall", { count: Math.ceil(estimate + reserve + 64 - remaining) });
     if (!m.speeches.length || m.closing) throw new Error(gap);
@@ -207,7 +214,14 @@ export async function discuss(
     if (stream && m.phase !== "recommend")
       stream.text = publicDraft(answer, m.phase === "summary").slice(0, 16000);
   }
-  if (stop === "length") throw new Error(t("meeting.truncated"));
+  if (stop === "length")
+    throw new Error(
+      t(
+        limit >= Math.floor(room) && limit < ceiling
+          ? "meeting.truncatedBudget"
+          : "meeting.truncated",
+      ),
+    );
   if (answer.trimStart().startsWith("<think>")) {
     thinking = true;
     answer = withoutThinking(answer);

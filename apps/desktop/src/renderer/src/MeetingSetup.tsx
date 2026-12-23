@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
+  budgetFor,
   type MeetingDraft,
   type MeetingView,
   type Seat,
@@ -8,7 +9,14 @@ import {
 } from "../../meetings.js";
 import { Icon } from "./Icon.js";
 import { useT } from "./i18n.js";
-import { Avatar, DeleteMeeting, MeetingDialog, ModelSelect, modelName } from "./MeetingParts.js";
+import {
+  Avatar,
+  DeleteMeeting,
+  MeetingDialog,
+  ModelSelect,
+  modelName,
+  RoundsSelect,
+} from "./MeetingParts.js";
 import type { MeetingProps } from "./Meetings.js";
 
 function draftOf({
@@ -533,16 +541,22 @@ export function MeetingSetup({
                       <small>{modelName(view, s.model)}</small>
                     </div>
                   ))}
-                  <label>
+                  <label htmlFor="mt-setup-rounds">
                     {t("meet.rounds")}
-                    <select
+                    <RoundsSelect
+                      id="mt-setup-rounds"
                       value={rounds}
-                      onChange={(e) => change({ rounds: e.target.value === "3" ? 3 : 2 })}
-                    >
-                      <option value="3">{t("meet.standard")}</option>
-                      <option value="2">{t("meet.short")}</option>
-                    </select>
+                      onChange={(next) =>
+                        change({
+                          rounds: next,
+                          ...(budget === budgetFor(material, rounds)
+                            ? { budget: budgetFor(material, next) }
+                            : {}),
+                        })
+                      }
+                    />
                   </label>
+                  <small>{t("meet.roundsHint")}</small>
                   <label className="mt-check">
                     <input
                       type="checkbox"

@@ -1,6 +1,6 @@
 import { Redactor } from "@kaelvik/protocol";
 import { describe, expect, it } from "vitest";
-import { type MeetingDraft, type MeetingTask, titleOf } from "../meetings.js";
+import { budgetFor, type MeetingDraft, type MeetingTask, roundKind, titleOf } from "../meetings.js";
 import {
   type Catalog,
   complete,
@@ -85,6 +85,49 @@ describe("meeting rounds", () => {
     expect(instruction("qa")).toContain("Reply to #4.");
     expect(instruction("ops")).toContain("Reply to #4, #5.");
     expect(() => receive(m, "ops", "plan", "＃99 已确认", catalog)).toThrow();
+  });
+
+  it("alternates challenges and replies past the third round, each on the round before", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((round) => roundKind(round, 6))).toEqual([
+      "proposal",
+      "critique",
+      "response",
+      "critique",
+      "response",
+      "critique",
+      "follow",
+    ]);
+    for (const rounds of [1, 7, 2.5]) expect(() => createMeeting({ ...draft, rounds })).toThrow();
+    const m = createMeeting({ ...draft, rounds: 4 });
+    const instruction = (seat: string) => requestFor(m, seat, catalog, mask).system;
+    transition(m, { type: "round" }, catalog);
+    receive(m, "dev", "plan", "按订单去重", catalog);
+    receive(m, "qa", "check", "允许多笔退款", catalog);
+    complete(m);
+    transition(m, { type: "round" }, catalog);
+    receive(m, "dev", "plan", "#2 怎么识别重复？", catalog);
+    receive(m, "qa", "check", "#1 分次退款会被误拦", catalog);
+    complete(m);
+    transition(m, { type: "round" }, catalog);
+    expect(instruction("dev")).toContain("Reply to #4.");
+    expect(instruction("dev")).toContain("[retain]");
+    receive(m, "dev", "plan", "#4 改用退款申请号。\n[revise: #4]", catalog);
+    receive(m, "qa", "check", "#3 按流水号识别。\n[retain]", catalog);
+    complete(m);
+    transition(m, { type: "round" }, catalog);
+    expect(instruction("dev")).toContain("Start with #6 ");
+    expect(instruction("qa")).toContain("Start with #5 ");
+    expect(instruction("qa")).not.toContain("[retain]");
+    expect(() => receive(m, "qa", "check", "我同意", catalog)).toThrow();
+    receive(m, "qa", "check", "#5 申请号会不会被渠道复用？", catalog);
+    expect(m.speeches.at(-1)).toMatchObject({ round: 4, refs: [5] });
+    expect(m.speeches.at(-1)?.stance).toBeUndefined();
+  });
+
+  it("scales the default limit with the rounds and keeps three rounds where they were", () => {
+    expect([2, 3, 6].map((rounds) => budgetFor("", rounds))).toEqual([40000, 60000, 120000]);
+    expect(budgetFor("摘录".repeat(400))).toBe(70000);
+    expect(budgetFor("摘录".repeat(400), 3)).toBe(70000);
   });
 
   it("keeps valid minutes separate from a malformed task block and validates citations", () => {

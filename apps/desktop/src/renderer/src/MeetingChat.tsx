@@ -1,9 +1,16 @@
 import { type ReactNode, useState } from "react";
-import type { Meeting, MeetingView, Speech } from "../../meetings.js";
+import { type Meeting, type MeetingView, roundKind, type Speech } from "../../meetings.js";
 import { Icon } from "./Icon.js";
 import { useT } from "./i18n.js";
 import { Stance } from "./MeetingFindings.js";
 import { Avatar, modelName } from "./MeetingParts.js";
+
+export const ROUND_LABEL = {
+  proposal: "meet.proposal",
+  critique: "meet.critique",
+  response: "meet.response",
+  follow: "meet.follow",
+} as const;
 
 export function jump(id: string) {
   const line = document.getElementById(id);
@@ -169,16 +176,7 @@ export function MeetingChat({
               <span className="mt-pill">
                 {s.answers
                   ? t("meet.answerTag")
-                  : s.kind ||
-                    t(
-                      round === 1
-                        ? "meet.proposal"
-                        : round === 2
-                          ? "meet.critique"
-                          : round > m.rounds
-                            ? "meet.follow"
-                            : "meet.response",
-                    )}
+                  : s.kind || t(ROUND_LABEL[roundKind(round, m.rounds)])}
               </span>
               {s.stance && <Stance stance={s.stance} />}
               {time(s.at)}

@@ -598,7 +598,7 @@ export const ja: Messages = {
   "meet.start": "すぐに開始",
   "meet.custom": "カスタマイズ",
   "meet.startHint":
-    "メインモデルが 2～5 の役割を決め、3 ラウンドの議論と議事録作成まで自動で進みます（上限 {tokens} tokens）。説明と発言はマスキング後に参加モデル間で共有され、ファイルは変更しません。",
+    "メインモデルが 2～5 の役割を決め、{rounds} ラウンドの議論と議事録作成まで自動で進みます（上限 {tokens} tokens）。説明と発言はマスキング後に参加モデル間で共有され、ファイルは変更しません。",
   "meet.startNext": "役割が決まり次第、自動で議論を始めます。",
   "meet.project": "プロジェクトの会議",
   "meet.find": "議題・議事録を検索",
@@ -725,6 +725,8 @@ export const ja: Messages = {
   "meet.fragment": "未完の発言は以降の議論に含めません",
   "meet.again": "未完の発言を再試行",
   "meeting.truncated": "出力上限に達しました。最大出力を増やすか推論強度を下げてください。",
+  "meeting.truncatedBudget":
+    "この会議の残りトークンを使い切りました。上限を引き上げてから再試行してください。",
   "meeting.noAnswer": "思考後の回答がありません。推論強度を下げるかモデルを切り替えてください。",
   "meeting.http": "モデルが HTTP {code} を返しました。接続と設定を確認してください。",
   "meeting.timeout":
@@ -764,8 +766,8 @@ export const ja: Messages = {
   "meet.test.output": "再現手順、期待結果、合格条件を示す。",
   "meet.confirmTitle": "議論の範囲を確認",
   "meet.rounds": "議論回数",
-  "meet.standard": "標準・3回",
-  "meet.short": "短縮・2回",
+  "meet.roundsCount": "{count} 回",
+  "meet.roundsHint": "1 回目は各自が提案し、その後は相互質問と回答・修正を交互に行います。",
   "meet.budget": "トークン上限",
   "meet.blind": "相互評価時に他のモデル名を隠す",
   "meet.material": "共有する抜粋（任意）",

@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import {
   type Findings,
+  MAX_ROUNDS,
   type Meeting,
   type MeetingAction,
   type MeetingDraft,
   type MeetingTask,
   type MeetingView,
+  MIN_ROUNDS,
+  roundKind,
   type Seat,
   type Speech,
   titleOf,
@@ -50,7 +53,14 @@ function checkModel(catalog: Catalog, id: string) {
   );
 }
 function draft(d: MeetingDraft): MeetingDraft {
-  ensure(d && Array.isArray(d.seats) && d.seats.length <= 5 && (d.rounds === 2 || d.rounds === 3));
+  ensure(
+    d &&
+      Array.isArray(d.seats) &&
+      d.seats.length <= 5 &&
+      Number.isInteger(d.rounds) &&
+      d.rounds >= MIN_ROUNDS &&
+      d.rounds <= MAX_ROUNDS,
+  );
   const seats = d.seats.map((s) => ({
     id: ident(s.id),
     name: field(s.name, 60),
@@ -532,7 +542,9 @@ export function splitStance(text: string) {
 }
 function takesStance(m: RecordState, seat: string) {
   return (
-    m.phase === "round" && m.round > 2 && m.speeches.some((s) => s.seat === seat && !s.answers)
+    m.phase === "round" &&
+    roundKind(m.round, m.rounds) === "response" &&
+    m.speeches.some((s) => s.seat === seat && !s.answers)
   );
 }
 function findings(data: Record<string, unknown>, speeches: Speech[]): Findings | undefined {
@@ -653,12 +665,19 @@ export function requestFor(m: RecordState, seat: string, c: Catalog, mask: Mask,
     );
   const role = m.seats.find((s) => s.id === seat);
   ensure(role);
+  const kind = roundKind(m.round, m.rounds);
   const regular = earlier.filter((s) => !s.answers);
-  const own = regular.find((s) => s.seat === seat)?.id ?? 0;
-  const peers = regular.filter((s) => s.seat !== seat);
+  // Each round works on the one before it: a critique takes the next seat's
+  // latest statement, a response answers what cited this seat's statements.
+  const prior = regular.filter((s) => s.round === m.round - 1);
+  const mine = regular.filter((s) => s.seat === seat).map((s) => s.id);
+  const own = prior.find((s) => s.seat === seat)?.id ?? mine.at(-1) ?? 0;
+  const latest = prior.some((s) => s.seat !== seat) ? prior : regular;
+  const peers = latest.filter((s) => s.seat !== seat);
   const proposal = peers.find((s) => s.id > own) ?? peers[0];
-  const questions = peers.filter((s) => s.refs.includes(own));
-  const respondTo = m.round === 2 && proposal ? [proposal] : questions;
+  const questions = prior.filter((s) => s.seat !== seat && s.refs.some((id) => mine.includes(id)));
+  const critique = m.phase === "round" && kind === "critique";
+  const respondTo = critique && proposal ? [proposal] : questions;
   const targets = respondTo.map((s) => `#${s.id}`).join(", ");
   const instruction =
     m.phase === "answer"
@@ -667,7 +686,7 @@ export function requestFor(m: RecordState, seat: string, c: Catalog, mask: Mask,
         ? "Answer the targeted follow-up and cite relevant statements."
         : m.round === 1
           ? "Propose independently. Give one concrete idea and how to verify it. Do not cite any statements."
-          : m.round === 2 && proposal
+          : critique && proposal
             ? `Start with ${targets} and directly challenge that participant with the strongest objection you can support: a counterexample or a specific question. If you find none, name the condition under which the proposal would fail and how to check it.`
             : targets
               ? `Reply to ${targets}. Cite each question by number and retain, revise or withdraw your proposal with reasons.`
@@ -766,7 +785,11 @@ export function receive(m: RecordState, seat: string, model: string, response: s
   ];
   const cited = refs(declared, previous);
   ensure(cited.length === new Set(declared).size, "format");
-  if (m.phase === "round" && m.round === 2 && previous.some((s) => !s.answers && s.seat !== seat))
+  if (
+    m.phase === "round" &&
+    roundKind(m.round, m.rounds) === "critique" &&
+    previous.some((s) => !s.answers && s.seat !== seat)
+  )
     ensure(
       previous.some((s) => !s.answers && s.seat !== seat && cited.includes(s.id)),
       "format",

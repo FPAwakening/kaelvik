@@ -12,7 +12,8 @@ export interface MeetingDraft {
   scene: string;
   host: string;
   seats: Seat[];
-  rounds: 2 | 3;
+  /** MIN_ROUNDS to MAX_ROUNDS; see roundKind. */
+  rounds: number;
   budget: number;
   blind: boolean;
   material: string;
@@ -152,10 +153,27 @@ export function sameModel(rows: readonly { model: string }[]): boolean {
   return rows.length > 1 && !!rows[0]?.model && rows.every((row) => row.model === rows[0]?.model);
 }
 
+export const MIN_ROUNDS = 2;
+export const MAX_ROUNDS = 6;
+/**
+ * Round one proposes; after it the rounds alternate between challenging the
+ * previous round and answering what was asked of you, so every objection has a
+ * round to be answered in. Rounds past the plan are follow-ups.
+ */
+export function roundKind(
+  round: number,
+  rounds: number,
+): "proposal" | "critique" | "response" | "follow" {
+  if (round > rounds) return "follow";
+  if (round <= 1) return "proposal";
+  return round % 2 === 0 ? "critique" : "response";
+}
+
 export const BASE_BUDGET = 60_000;
-/** The excerpt goes out with every request, so the ceiling grows with it. */
-export function budgetFor(material: string): number {
-  return Math.min(2_000_000, BASE_BUDGET + Math.ceil((material.length * 12) / 10_000) * 10_000);
+/** The default ceiling for a three-round meeting, scaled by the rounds asked for. The excerpt goes out with every request, so the ceiling grows with it too. */
+export function budgetFor(material: string, rounds = 3): number {
+  const three = BASE_BUDGET + Math.ceil((material.length * 12) / 10_000) * 10_000;
+  return Math.min(2_000_000, Math.ceil((three * rounds) / 3 / 10_000) * 10_000);
 }
 
 /** A title for a meeting nobody named: the first sentence of its scene. */
