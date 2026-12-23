@@ -898,13 +898,15 @@ describe("driving a browser", () => {
     assert.match(audit, /denied/);
     // And the pane still opens what the rules allow: the local page comes back.
     const address = `127.0.0.1:${site.address().port}/pane`;
+    const field = `document.querySelector(".browser-bar .browser-address")`;
     await app.key("l", process.platform === "darwin" ? 4 : 2);
+    await app.until(
+      `document.activeElement === ${field} && ${field}.selectionStart === 0 && ${field}.selectionEnd === ${field}.value.length`,
+      5000,
+    );
     await app.type(address);
     await app.key("Enter");
-    await app.until(
-      `document.querySelector(".browser-bar .browser-address")?.value === "http://${address}"`,
-      10000,
-    );
+    await app.until(`${field}?.value === "http://${address}"`, 10000);
     let shot = await app.ev(`window.kaelvik.browserInfo()`);
     for (let i = 0; i < 40 && shot.ok !== true; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
