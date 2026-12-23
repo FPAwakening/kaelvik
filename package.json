@@ -1,7 +1,7 @@
 {
   "name": "kaelvik",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Enterprise AI agent desktop with centrally enforced policy, audit and local-first data",
   "license": "AGPL-3.0-only",
   "type": "module",
