@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve, sep } from "node:path";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { generateSigningKey } from "../../../packages/extensions/dist/index.js";
 import { lastOf, launch, sandbox, startModel } from "./harness.mjs";
@@ -35,14 +36,15 @@ function json(path, value) {
 }
 
 async function serve(root) {
+  const reads = new Map();
   const server = createServer((request, response) => {
     try {
-      const file = resolve(
-        root,
-        `.${decodeURIComponent(new URL(request.url, "http://local").pathname)}`,
-      );
+      const path = decodeURIComponent(new URL(request.url, "http://local").pathname);
+      const file = resolve(root, `.${path}`);
       assert.ok(file.startsWith(root + sep));
-      response.end(readFileSync(file));
+      const bytes = readFileSync(file);
+      reads.set(path, (reads.get(path) ?? 0) + 1);
+      response.end(bytes);
     } catch {
       response.writeHead(404).end();
     }
@@ -50,6 +52,12 @@ async function serve(root) {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   return {
     url: `http://127.0.0.1:${server.address().port}`,
+    reads: (path) => reads.get(path) ?? 0,
+    async waitForRead(path, before) {
+      const deadline = Date.now() + 10_000;
+      while ((reads.get(path) ?? 0) <= before && Date.now() < deadline) await delay(20);
+      assert.ok((reads.get(path) ?? 0) > before, `Catalog was not fetched again: ${path}`);
+    },
     close: () => new Promise((done) => server.close(done)),
   };
 }
@@ -193,10 +201,31 @@ test("a community author's reviewed bytes reach a clean desktop and stay subject
     const browse = () => click(".market-tabs button:first-child");
     const sources = () => click(".market-tabs button:last-child");
     const openMarket = () => app.open("扩展中心");
+    const refreshCatalog = async () => {
+      const button = ".market .wrap > .row > button.btn.end";
+      const path = "/stable/index.json";
+      await app.until(`!!${q(button)} && !${q(button)}.disabled`);
+      const before = server.reads(path);
+      await click(button);
+      await server.waitForRead(path, before);
+      await app.until(`!${q(button)}.disabled && !!${q(card(skill))}`);
+    };
+    const expectActiveVersion = async (id, version) => {
+      // A failed installation is a result, not a long timeout waiting for an
+      // unrelated success banner (which may also be left over from another package).
+      await app.until(
+        `!!${q(".market-banner.deny")} || window.kaelvik.marketState().then(s => s.installed.some(i => i.id === ${JSON.stringify(id)} && i.status === "active" && i.version === ${JSON.stringify(version)}))`,
+      );
+      const problem = await app.ev(`${q(".market-banner.deny")}?.textContent ?? ""`);
+      assert.equal(problem, "");
+      const current = await installed(id);
+      assert.equal(current?.status, "active");
+      assert.equal(current?.version, version);
+      await app.until(`!!${q(".market-banner.ok")}`);
+    };
     const activate = async (id) => {
       await click(`${card(id)} .btn.primary`);
-      await app.until(`!!${q(".market-banner.ok")}`);
-      assert.equal((await installed(id)).status, "active");
+      await expectActiveVersion(id, "1.0.0");
     };
     const loadSkill = async (prompt, expected, opposite) => {
       await app.open("会话");
@@ -235,6 +264,9 @@ test("a community author's reviewed bytes reach a clean desktop and stay subject
     await app.until(
       `window.kaelvik.marketState().then(s => s.sources.some(x => x.url === "${server.url}/stable/index.json" && x.signers.some(k => k.fingerprint === "${fingerprint}")))`,
     );
+    // Persisted trust alone does not mean the renderer has finished refreshing.
+    await browse();
+    await refreshCatalog();
     // A trusted key is necessary but not sufficient: altered package bytes are never installed.
     const indexPath = join(stable, "index.json");
     const originalIndex = readFileSync(indexPath);
@@ -248,25 +280,37 @@ test("a community author's reviewed bytes reach a clean desktop and stay subject
       .update(readFileSync(manifestPath))
       .digest("hex");
     json(indexPath, listing);
-    const rejectInstall = async () => {
+    const rejectInstall = async (expectedError) => {
       const catalog = await app.ev("window.kaelvik.marketCatalog()");
       const item = catalog.items.find((entry) => entry.id === skill);
       assert.ok(item);
       const result = await app.ev(
         `window.kaelvik.marketInstall(${JSON.stringify(item.source.id)},${JSON.stringify(skill)},${JSON.stringify(item.sha256)})`,
       );
-      assert.ok(result.error, JSON.stringify(result));
+      assert.match(result.error ?? "", expectedError, JSON.stringify(result));
       assert.deepEqual((await state()).installed, []);
     };
-    await rejectInstall();
+    await rejectInstall(/签名校验失败/);
+    // Deliberately show the altered index in the renderer before restoring it.
+    // The unchanged card must not install a different digest after the restore.
+    await refreshCatalog();
     writeFileSync(manifestPath, originalManifest);
     writeFileSync(indexPath, originalIndex);
+    await click(`${card(skill)} .btn.primary`);
+    await app.until(`!!${q(".market-banner.deny")}`);
+    assert.match(
+      await app.ev(`${q(".market-banner.deny")}.textContent`),
+      /扩展包在浏览后已更新，请刷新市场并重新核对/,
+    );
+    assert.deepEqual((await state()).installed, []);
+    // Reconcile the actual UI listing with restored, reviewed bytes.
+    await refreshCatalog();
     const signedSkillPath = join(stable, "extensions", skill, "1.0.0", "SKILL.md");
     const originalSkill = readFileSync(signedSkillPath);
     writeFileSync(signedSkillPath, Buffer.alloc(originalSkill.length, 88));
-    await rejectInstall();
+    await rejectInstall(/文件 SKILL\.md 的哈希与签名清单不一致/);
     writeFileSync(signedSkillPath, originalSkill);
-    await browse();
+    await refreshCatalog();
     await activate(skill);
     await activate(hook);
     await app.shot("community-roundtrip-installed");
@@ -291,15 +335,13 @@ test("a community author's reviewed bytes reach a clean desktop and stay subject
     await app.until(`${q(card(skill))}?.textContent.includes("v1.1.0")`);
     await click('.market-tabs [data-tab="updates"]');
     await click(`${card(skill)} .btn.primary`);
-    await app.until(`!!${q(".market-banner.ok")}`);
-    assert.equal((await installed(skill)).version, "1.1.0");
+    await expectActiveVersion(skill, "1.1.0");
     assert.equal((await installed(skill)).previousVersion, "1.0.0");
     await loadSkill("load-skill-two", /VERSION TWO/, /VERSION ONE/);
     await openMarket();
     await browse();
     await click(`${card(skill)} .market-rollback`);
-    await app.until(`!!${q(".market-banner.ok")}`);
-    assert.equal((await installed(skill)).version, "1.0.0");
+    await expectActiveVersion(skill, "1.0.0");
     const rolledBackCard = await app.ev(`${q(card(skill))}.textContent`);
     assert.match(rolledBackCard, /已安装\s*v1\.0\.0\s*·\s*目录\s*v1\.1\.0/);
     await app.shot("community-roundtrip-rollback");
