@@ -363,6 +363,22 @@ export const ja: Messages = {
   "builtin.model.usage": "[モデル名]",
   "builtin.prompt.args": "追加の要件：{args}",
   "builtin.clear.desc": "新しいセッションを開始（現在のものは一覧に残ります）",
+  "ctxArchive.desc": "この会話の短縮された履歴をローカルで確認",
+  "ctxArchive.clip":
+    "直近の削減: 記録 [{start}, {end}) のツール本文を短縮。推定入力は {before} → {after} トークン。",
+  "ctxArchive.summary":
+    "直近の圧縮: 記録 [{start}, {end}) を要約。推定入力は {before} → {after} トークン。",
+  "ctxArchive.fallback": "要約できなかったため、機械的な抜粋を使用しました。",
+  "ctxArchive.partial":
+    "要約の入力または出力が不完全です。重要な情報は元の会話記録を確認してください。",
+  "ctxArchive.requestsOmitted":
+    "以前のユーザーメッセージ {n} 件は要約に引用されていませんが、元の会話記録に残っています。",
+  "ctxArchive.ids": "参照できる記録番号（新しい順）: {ids}",
+  "ctxArchive.none": "このページに短縮された記録はありません。",
+  "ctxArchive.usage":
+    "/context <番号> [位置] で最大 2,000 文字をローカル表示します。/context list [番号] でそれ以前を表示します。モデルには送信しません。",
+  "ctxArchive.missing": "この会話の指定位置に表示可能な本文はありません。",
+  "ctxArchive.page": "ローカル記録 #{i}: 全 {length} 文字中 [{offset}, {end})。",
   "builtin.compact.desc": "これまでの会話を要約に圧縮してトークンを節約",
   "builtin.model.desc": "会話に使うモデルを切り替え",
   "builtin.plan.desc": "プランモード切替：読み取り専用で先に計画を提示し、確認後に実行",
@@ -1019,6 +1035,29 @@ export const ja: Messages = {
   "set.org.url.ph": "例：https://kaelvik.corp.example",
   "set.org.key": "ポリシー公開鍵",
   "set.org.key.ph": "サーバー起動時に表示される 64 文字の 16 進数",
+  "set.memRule.title": "個人メモリの実行ルール",
+  "set.memRule.hint":
+    "指定したツール呼び出しのみを拒否します。文章の意味は判定せず、組織ポリシーを置き換えません。ファイルは作業領域の相対パス、shell_run はコマンド全体、remember は前後の空白を除いた全文と照合します。他のツールや同等の操作は対象外です。",
+  "set.memRule.tool": "拒否するツール",
+  "set.memRule.value": "照合する値（パスは / 区切り）",
+  "set.memRule.reason": "ローカルの説明（モデルには送信しません）",
+  "set.memRule.add": "拒否ルールを追加",
+  "set.memRule.review": "変更を確認",
+  "set.memRule.apply": "確認して適用",
+  "set.memRule.confirm":
+    "上記の全ルールを確認してください。追加・無効化・削除は次の呼び出しから有効です。実行中の呼び出しは取り消しません。",
+  "set.memRule.reload": "保存済みルールを再読込",
+  "set.memRule.saved": "ルールを保存しました。",
+  "set.memRule.invalid": "保存できません。ルールの入力、パス、上限を確認してください。",
+  "set.memRule.unreadable":
+    "個人ルールを読み込めません。作業領域外のユーザーデータにある memory-guard.json を確認してください。対象のツールは実行されません。",
+  "set.memRule.stale": "別のウィンドウで変更されています。再読込してから編集してください。",
+  "set.memRule.enabled": "有効",
+  "set.memRule.remove": "削除",
+  "rt.memRule.denied":
+    "個人メモリ規則 {id} がこのツール呼び出しを拒否しました。個人メモリ設定で確認してください。同等の操作で再試行しないでください。",
+  "rt.memRule.unavailable":
+    "個人メモリ規則を検証できなかったため、このツール呼び出しは実行されませんでした。",
   "set.memory.h4": "個人メモリ",
   "set.memory.tip":
     "どのプロジェクトでもエージェントに伝わる、あなたに関する長期的な情報。保存先： ",
@@ -1102,6 +1141,16 @@ export const ja: Messages = {
   "set.mcp.env.saved": "保存済み：{keys}。空欄なら変更しません",
   "set.mcp.env.ph": "なければ空欄で構いません",
   "set.mcp.tools": "{n} 個のツールを提供",
+  "set.mcp.reference.title": "拡張機能の参照",
+  "set.mcp.reference.hint":
+    "開いているプロジェクトで参照に使える ID と、検出済みで許可されたツール名のみ表示します。serverId に ID を、tools に最大 32 個のツール名を指定します。この欄を開いてもサーバーは起動しません。",
+  "set.mcp.reference.refresh": "ローカル一覧を更新",
+  "set.mcp.reference.failed": "参照情報を読み込めませんでした。",
+  "set.mcp.reference.loading": "ローカル情報を読み込み中…",
+  "set.mcp.reference.empty": "このプロジェクトに対象のサーバー設定はありません。",
+  "set.mcp.reference.ready": "実行中",
+  "set.mcp.reference.off": "停止中",
+  "set.mcp.reference.noTools": "現在、検出済みで参照可能な許可ツールはありません。",
   "set.mcp.add": "外部ツールサービスを追加",
   "set.mcp.template": "テンプレートから追加…",
   "set.mcp.template.aria": "テンプレートから外部ツールサービスを追加",
@@ -1246,7 +1295,9 @@ export const ja: Messages = {
   "main.compact.fail":
     "要約を作れませんでした。古い {n} 件のメッセージはモデルの視野から外れました。",
   "main.compact.done":
-    "古い {n} 件のメッセージを要約に圧縮しました。以後のリクエストの tokens が減ります。",
+    "古い {n} 件のメッセージを要約に圧縮しました。元の会話記録も保持されています。",
+  "main.compact.partial":
+    "古い {n} 件のメッセージを圧縮しましたが、要約は不完全です。/context から元の会話記録を確認できます。",
   "main.branch.rewind": "巻き戻し",
   "main.worktree.none": "このセッションには独立ワークツリーがありません。",
   "main.worktree.busy": "Agent が作業中です。このターンが終わってから適用してください。",
@@ -1520,11 +1571,40 @@ export const ja: Messages = {
     "署名済み Markdown の作業指針をエージェントに追加します。インストールでマーケットのコードは実行されません。",
   "ext.point.mcp": "MCP ツール",
   "ext.point.mcp.note":
-    "外部ツールサービスを登録し、呼び出しのたびに確認します。拡張ポイントは予約済みで、今後のバージョンで有効になります。",
+    "設定済みの MCP サーバーの指定ツールを参照します。サービスの登録・起動はできず、呼び出しごとに承認が必要です。",
   "ext.point.integration": "外部連携",
   "ext.point.integration.note": "インストール後に接続を許可します。いつでも解除できます。",
   "ext.perm.magpie":
     "ローカルの Magpie に接続し、許可されたモデル、スキル、指示、MCP を利用します。",
+  "market.runtime.session": "この会話の拡張",
+  "market.runtime.no-session": "先に対象の会話を開いてください。",
+  "market.runtime.selected": "MCP ツールを {id} に制限しています。",
+  "market.runtime.lost":
+    "{id} は利用できません。選び直すまで、この会話の MCP ツールは使用できません。",
+  "market.runtime.confirm":
+    "この制限を解除すると、会話で元から許可されていた MCP ツールに戻ります。呼び出しには引き続き承認が必要です。",
+  "market.runtime.restore": "制限の解除を確認",
+  "market.runtime.reset": "MCP ツールの制限を解除…",
+  "market.runtime.mcpHint":
+    "この会話ですでに設定・許可された MCP ツールだけを絞り込みます。サーバーの起動や権限の追加は行いません。",
+  "market.runtime.sopHint":
+    "現在のポリシーで許可されたワークフローを選択します。タスクは開始しません。",
+  "market.runtime.mcpUse": "この会話でツールセットを使う",
+  "market.runtime.sopUse": "この会話でワークフローを選択",
+  "market.runtime.done": "会話の設定を更新しました。",
+  "market.runtime.busy": "タスクが終了してから、もう一度お試しください。",
+  "market.runtime.inactive": "拡張が無効、変更済み、または信頼対象外です。",
+  "market.runtime.unavailable":
+    "この会話で許可された設定が見つかりません。変更は適用されていません。",
+  "main.market.runtimeRevoked":
+    "選択した拡張ワークフローは利用できません。実行モードを選び直してください。",
+  "main.market.runtimeHookVeto": "拡張 {id} がこのツール呼び出しを拒否しました。",
+  "main.market.runtimeBusy": "拡張を切り替えています。少し待ってからもう一度お試しください。",
+  "market.log.runtimeDenied": "拡張が呼び出しを拒否",
+  "market.log.runtimeSelected": "会話で選択",
+  "market.log.runtimeCleared": "会話の制限を解除",
+  "market.log.runtimeUsed": "拡張を使用",
+  "market.log.other": "その他の操作",
   "market.manage": "管理",
   "market.configure": "設定",
   "market.updates": "更新 {n}",
@@ -1557,6 +1637,13 @@ export const ja: Messages = {
   "magpie.disconnect": "切断して設定を削除",
   "magpie.last": "最終同期 {at}",
   "magpie.policy": "組織のポリシーにより個人の MCP は無効です。",
+  "magpie.agent": "Magpie で Kaelvik を管理",
+  "magpie.agentLoaded": "管理設定を読み込み済み",
+  "magpie.agentScope":
+    "下記の Agent プラグインを Magpie に追加し、Agents で Kaelvik のモデルを選び、Library でリソースを割り当てます。指定ポートと割り当てられた項目のみを使用します。MCP は Magpie の MCP Router を有効にしてください。モードを変える前に切断してください。",
+  "magpie.agentError":
+    "管理設定を読み込めません。ポート、割り当てモデル、リソースを確認してください。MCP には Kaelvik 専用のローカル Router が必要です。個人モデルには切り替えません。",
+  "magpie.agentDisconnect": "管理モードを変更する前に切断してください。",
   "magpie.scope":
     "ローカルのみ。個人設定を保持し次のターンから反映します。MCP は全ライブラリを公開し、確認ごとに Magpie が実行します。",
   "magpie.empty": "リソースなし",
@@ -1575,7 +1662,13 @@ export const ja: Messages = {
   "market.local": "公式カタログに接続できないため同梱分のみを表示します。",
   "ext.point.sop": "SOP フロー",
   "ext.point.sop.note":
-    "手順テンプレートを追加し、ステップごとに確認しながら実行します。拡張ポイントは予約済みです。",
+    "現在のコアが承認済みの手順を参照します。新規手順の作成や権限の拡大は行いません。",
+  "ext.point.hook": "ツール実行ガード",
+  "ext.point.hook.note":
+    "指定のツール呼び出しを実行前に拒否します。スクリプトを実行せず、引数も読み取りません。",
+  "ext.point.subagent": "読み取り専用スペシャリスト",
+  "ext.point.subagent.note":
+    "固定の指示と読み取り専用ツール一覧を持つ専門エージェントを追加します。既存の権限に従います。",
   "market.status.active": "有効",
   "market.status.disabled": "無効",
   "market.status.blocked": "ブロック中",
@@ -1598,6 +1691,7 @@ export const ja: Messages = {
   "market.action.remove": "削除",
   "market.action.add": "追加",
   "market.updatable": "{v} へ更新可能",
+  "market.card.versions": "インストール済み v{installed} · カタログ v{catalog}",
   "market.sub": "外部連携、スキルとカスタマイズ",
   "market.action.rollback": "v{version} に戻す",
   "market.done.rollback": "再検証して v{version} に戻しました",
@@ -1627,6 +1721,57 @@ export const ja: Messages = {
     "マーケットソースは組織ポリシーで一元管理され、利用可能な拡張タイプも限定されています。",
   "market.tab.browse": "一覧",
   "market.tab.installed": "インストール済み {n}",
+  "market.tab.author": "作成・投稿",
+  "market.author.create": "拡張機能を作成",
+  "market.author.draftHelp":
+    "Skill を下書きし、権限を確認してソースを書き出します。プロジェクトにはインストールしません。書き出し先には自分のマーケットの packages フォルダーを選んでください。",
+  "market.author.draft": "Skill を下書き",
+  "market.author.template": "テンプレート",
+  "market.author.build": "ローカル署名の手順を表示",
+  "market.author.keyHelp":
+    "作者鍵の作成は初回のみです。更新には同じ鍵を使います。秘密鍵はユーザーフォルダーに保存されます。非公開でバックアップし、アップロードしないでください。",
+  "market.author.pick": "未署名の拡張機能をプレビュー",
+  "market.author.local":
+    "extension.json を含むローカルのソースフォルダーを選択してください。読み取り専用で検証し、エントリーをテキストで表示します。実行、インストール、署名、アップロードは行いません。",
+  "market.author.check": "フォルダーを選択して検証",
+  "market.author.failed":
+    "検証に失敗しました。フォルダー、マニフェスト、エントリーファイルを確認して再試行してください。",
+  "market.author.valid": "ソース検証済み・未署名",
+  "market.author.truncated": "エントリーファイルの先頭のみを表示しています。",
+  "market.author.start": "Kaelvik ソースリポジトリのルートで CLI を使う",
+  "market.author.types":
+    "skill、theme、hero-card、MCP ツール参照、ツール実行ガード、読み取り専用スペシャリスト、手順参照を作成できます。各種類には専用の権限のみ指定できます。integration は組み込みアダプター専用です。",
+  "market.author.runtimeTypes":
+    "新しい実行時の種類は別の非公開またはプレビューマーケットで使用します。安定版の公式マーケットは既存の種類のみ受け付けます。",
+  "market.author.reserved": "{type} は予約済みで、プレビューも実行もできません。",
+  "market.author.publish": "ローカル署名とセルフホスティング",
+  "market.submission.title": "公式マーケットへの投稿",
+  "market.submission.help":
+    "この端末で投稿用ファイルを準備します。アップロード、署名、掲載は行いません。",
+  "market.submission.require":
+    "ID は GitHubユーザー名.拡張名（kaelvik は予約名）、安定版のみ、ソースは合計 8 MiB までです。投稿先は拡張の種類によって決まります。",
+  "market.submission.stable": "投稿先：stable（互換カタログ）。",
+  "market.submission.runtime":
+    "投稿先：runtime-v1（新版向け）。旧版には掲載されず、有効化にはポリシーが適用されます。",
+  "market.submission.pick": "ソースを選んで投稿内容を確認",
+  "market.submission.confirm":
+    "公開するファイル、権限、ダイジェストを確認し、鍵や個人情報が含まれていないことを確認しました。",
+  "market.submission.save": "投稿用ファイルを保存",
+  "market.submission.saved": "{name} を保存しました。まだ送信していません。",
+  "market.submission.next":
+    "公開する場合は GitHub のフォームにバージョンとダイジェストを入力し、自分でファイルを添付してください。掲載には管理者の審査と署名が必要です。",
+  "market.submission.form": "公式投稿フォームを開く（GitHub）",
+  "market.submission.denied": "管理対象または無効なマーケットでは公開用ファイルを出力できません。",
+  "market.submission.changed":
+    "ソースが変更されたか、プレビューの期限が切れました。再度選択してダイジェストを確認してください。",
+  "market.submission.destination":
+    "ソースディレクトリの外にある新しい .json ファイルを選んでください。",
+  "market.submission.failed":
+    "投稿を準備または保存できませんでした。ソース、ファイル名、ディレクトリへのアクセスを確認してください。",
+  "market.author.sign":
+    "自分の鍵で署名した市場で配布するか、チームの管理者にソースを渡してください。ここでアップロードは行いません。",
+  "market.author.host":
+    "生成された index.json と extensions/ をそのままホストします。「配布元」にインデックス URL、鍵 ID、keys/acme-1.pub の公開鍵を追加し、別の経路で指紋を確認します。組織ポリシーは引き続き適用されます。",
   "market.tab.sources": "マーケットソース",
   "market.search.ph": "名前・作者・タグで検索…",
   "market.search.aria": "拡張を検索",
@@ -2852,7 +2997,9 @@ export const ja: Messages = {
   "cli.compactDrop":
     "要約を生成できず、古い {count} 件のメッセージがモデルの視野から外れました。\n",
   "cli.compacted":
-    "古い {count} 件のメッセージを要約に圧縮しました。以降のリクエストでトークンを節約します。\n",
+    "古い {count} 件のメッセージを要約に圧縮しました。元の会話記録も保持されています。\n",
+  "cli.compactPartial":
+    "古い {count} 件のメッセージを圧縮しましたが、要約は不完全です。元の会話記録は保持されています。\n",
   "cli.hookRefused": "フックに拒否されました: {reason}",
   "cli.costNone": "このセッションにはまだ完了したリクエストがありません。",
   "cli.cost":
@@ -3310,8 +3457,10 @@ export const ja: Messages = {
   "ext.perm.uiHomeCard": "ホームページにカードを表示",
   "ext.perm.uiTheme": "インターフェースの色、角丸、フォントを変更",
   "ext.perm.agentSkill": "エージェントに skill 説明を追加",
-  "ext.perm.agentMcp": "外部 MCP ツールサービスを登録（呼び出しごとに確認が必要）",
-  "ext.perm.agentProcedure": "SOP フローテンプレートを追加",
+  "ext.perm.agentMcp": "既存の MCP サーバーのツールを参照（呼び出しごとに承認が必要）",
+  "ext.perm.agentProcedure": "コアが承認済みの手順を参照",
+  "ext.perm.agentHook": "指定のツール呼び出しを拒否",
+  "ext.perm.agentSubagent": "読み取り専用スペシャリストを提供",
   "ext.market.official": "Kaelvik 公式マーケット",
   "rt.memory.heading": "# プロジェクトの規約",
   "rt.verify.noMoreChanges": "Agent はそれ以上ファイルを変更せず、検証は依然失敗しています。",
@@ -3344,4 +3493,146 @@ export const ja: Messages = {
     "このプロジェクトは機密プロジェクトです：組織内部の埋め込みモデルのみ使用できますが、現在利用できるものがありません。",
   "srv.restricted.model":
     "このプロジェクトは機密プロジェクトです：ゲートウェイは組織内部のモデルのみ中継しますが、現在利用できるものがありません。管理者に連絡してください。",
+  "market.dev.title": "開発者モード",
+  "market.dev.help":
+    "このウィンドウの独立環境、初期状態はオフ。実際のツール・モデル・会話にアクセスしません。",
+  "market.dev.toggle": "ローカルデバッグを有効化",
+  "market.dev.install": "デバッグインストール",
+  "market.dev.installHelp":
+    "ソースディレクトリまたは投稿 JSON を選択します。マニフェスト・ハッシュ・入口を検証し、一時領域だけに導入します。",
+  "market.dev.state": "状態",
+  "market.dev.enable": "有効化",
+  "market.dev.disable": "無効化",
+  "market.dev.loadDir": "ディレクトリから導入",
+  "market.dev.loadPack": "パッケージから導入",
+  "market.dev.reload": "再読み込み",
+  "market.dev.save": "ローカルパッケージを作成",
+  "market.dev.clear": "検証環境を消去",
+  "market.dev.valid": "検証し一時領域に導入しました",
+  "market.dev.invalid":
+    "検証またはファイル操作に失敗しました。マニフェスト、場所、バージョン、権限を確認してください。",
+  "market.dev.blocked": "組織または市場のポリシーによりローカルデバッグは禁止されています。",
+  "market.dev.pass": "拒否ルールに一致しません",
+  "market.dev.deny": "拒否ルールに一致",
+  "market.dev.saved": "ローカルパッケージを作成しました。未投稿・未署名です。",
+  "market.dev.unsupported": "選択中のデバッグパッケージに対応していません。",
+  "market.dev.fixtureOnly": "検証専用",
+  "market.dev.simulate": "フックをシミュレート",
+  "market.dev.simulateHelp":
+    "固定ツール名で模擬 before_tool イベントを生成します。実運用の拒否判断を使いますが、実際の呼び出し許可ではありません。",
+  "market.dev.tool": "模擬ツール",
+  "market.dev.run": "シミュレーション実行",
+  "market.dev.trace": "デバッグ記録",
+  "market.dev.traceHelp":
+    "直近50件の操作・模擬入力・結果・所要時間。パス、原文、秘密は記録せず、無効化で消去します。",
+  "ext.perm.horonContext": "Horon の出力を確認し、選択したテキストを会話に添付します。",
+  "ext.schema.integration":
+    "統合 ID、アダプター、権限はホストに登録済みの統合と一致する必要があります。",
+  "horon.sync.title": "セッション内の自動同期",
+  "horon.sync.hint":
+    "選択した、このプロジェクト内の JSON エクスポート 1 件だけを読み取ります。許可は最大 1 時間。Horon の起動、通信、モデルへの自動送信は行いません。",
+  "horon.sync.pick": "ローカルのエクスポートを選択",
+  "horon.sync.refresh": "今すぐ更新",
+  "horon.sync.disconnect": "同期とルールを解除",
+  "horon.sync.guardActive": "ルールによる保護が有効です",
+  "horon.sync.guardHint": "以前承認した拒否範囲は引き続き有効です。",
+  "horon.sync.guardStaleTitle": "ルールの再確認が必要です（以前の範囲は拒否）",
+  "horon.sync.guardStale":
+    "Horon ルールを再確認してください。以前の対象ツールは拒否されます。「拡張機能 → インストール済み」から再承認するか、明示的に解除してください。",
+  "horon.sync.guardDenied": "承認済みのローカル Horon ルールにより、このツールが拒否されました。",
+  "horon.sync.denied": "連携やポリシーにより同期できないか、許可数が上限に達しました。",
+  "horon.sync.invalid":
+    "ファイルが無効、読み取り不可、または未対応です。新しい内容はモデルに渡されません。",
+  "horon.sync.stale":
+    "セッション、許可、またはファイルが変更されました。再選択して確認してください。",
+  "horon.sync.source": "許可するファイル",
+  "horon.sync.preview": "確認待ち",
+  "horon.sync.active": "許可済み。定期同期中（自動送信なし）",
+  "horon.sync.rules": "静的拒否ルール",
+  "horon.sync.version": "ルールのバージョン",
+  "horon.sync.deny": "拒否",
+  "horon.sync.notGrant": "追加の拒否なし（権限付与ではありません）",
+  "horon.sync.ruleWarning":
+    "拒否のみを追加します。ファイル、セッション、信頼状態が変わると、明示的に解除するか再承認するまで以前の範囲が拒否されます。",
+  "horon.sync.memory": "概念の本文",
+  "horon.sync.diagnostic": "過去の診断です。閲覧専用です。",
+  "horon.sync.contextWarning":
+    "基本的な不可逆マスキングを行います。自分で添付して送信した時だけ、通常の送信と DLP を経由します。",
+  "horon.sync.consent":
+    "現在のセッション内で、このファイルのみの読み取りとローカル保存を許可します。",
+  "horon.sync.consentRules":
+    "表示された静的拒否ルールに同意し、許可の失効後も安全のため拒否が維持されることを理解しています。",
+  "horon.sync.authorize": "同期を許可",
+  "market.log.syncAuthorized": "同期を許可しました",
+  "market.log.syncUpdated": "同期を更新しました",
+  "market.log.syncStopped": "同期を解除しました",
+  "market.log.syncDenied": "ルールによるツール拒否",
+  "market.log.syncRefused": "同期内容を拒否しました",
+  "horon.title": "Horon 出力のインポート",
+  "horon.hint":
+    "エクスポート済みの Hook JSON を1件貼り付けます。フックは実行せず、記憶データベースも読みません。引用を添付してメッセージを送信するまで送信されません。外部データはポリシーではありません。",
+  "horon.session": "参照先の会話：{session}",
+  "horon.noSession": "会話を開いてください。",
+  "horon.output": "Hook 応答 (最大 64 KiB)",
+  "horon.inspect": "出力をプレビュー",
+  "horon.diagnostic":
+    "過去の拒否またはブロックです。診断専用で、ルール、権限、継続状態は変更しません。",
+  "horon.referenceHint":
+    "テキスト全体を確認してください。引用は削除可能な添付を追加するだけです。送信時には通常の安全チェックが適用されます。",
+  "horon.reference": "現在の下書きに引用",
+  "horon.invalid":
+    "未対応、サイズ超過、または統合が無効です。対応する Hook JSON 出力1件（本文は最大 16 KiB）を使用してください。",
+  "horon.stale": "統合または会話が変更されました。再度プレビューしてください。",
+  "horon.limit": "添付の上限です。添付を削除して再試行してください。",
+  "horon.remove":
+    "無効化や削除後は新規取り込みができません。既存の下書きの引用は各自で削除してください。",
+  "market.log.referenced": "コンテキスト引用を作成",
+  "market.log.diagnosed": "過去の拒否を確認",
+  "market.log.discarded": "プレビューを破棄",
+  "market.dev.sourceError": "ソース読み込みまたはマニフェスト検証失敗",
+  "market.dev.packageError": "パッケージ完全性または互換性の検証失敗",
+  "market.dev.destinationError": "保存先が利用不能または禁止されています",
+  "market.dev.writeError": "書き込み失敗、または既存ファイル",
+  "market.dev.noRule": "このイベントに適用できる市場 Hook はありません。何も実行していません。",
+  "market.dev.simulateAll":
+    "固定のライフサイクルイベントと模擬入力を選択します。市場 Hook は before_tool のみ拒否可能で、他のイベントに適用ルールはありません。設定済みスクリプトは動きません。",
+  "market.dev.event": "模擬イベント",
+  "market.dev.fixtureError": "ツールエラーを模擬",
+  "market.dev.liveTitle": "実運用 Hook デバッグ",
+  "market.dev.liveHelp":
+    "このウィンドウの現在の会話に明示的に接続し、会話に戻って通常どおりタスクを開始します。既存 Hook と市場ガードのみ観察し、選択イベントの実行境界で一時停止します。権限は追加されません。",
+  "market.dev.liveScope": "プロジェクト内の会話を開いてから、開発者モードに戻ってください。",
+  "market.dev.liveOwner": "別のウィンドウがこの会話をデバッグしています。",
+  "market.dev.liveAttach": "現在の会話に接続",
+  "market.dev.liveUpdate": "ブレークポイント更新",
+  "market.dev.liveDetach": "切断して記録消去",
+  "market.dev.liveClear": "完了記録を消去",
+  "market.dev.liveAttached": "現在の会話に接続中 · このウィンドウのみ",
+  "market.dev.liveSafety":
+    "ブレークポイントの待機は最長30秒です。タイムアウト、停止、切断、会話の切替、権限取消で該当の実行を中止します。続行は既存の許可済み Hook の再開だけで、ツール実行許可ではありません。",
+  "market.dev.liveWaiting": "実行一時停止中",
+  "market.dev.liveRemaining": "残り {n} 秒",
+  "market.dev.liveContinue": "許可済み実行を再開",
+  "market.dev.liveStop": "実行を停止",
+  "market.dev.liveTrace": "実運用トレース",
+  "market.dev.liveEmpty":
+    "Hook 記録はまだありません。ブレークポイント未選択なら停止せず記録のみ行います。",
+  "market.dev.liveMarket": "署名付き市場ガード",
+  "market.dev.liveConfigured": "設定済み Hook",
+  "market.dev.liveWait": "停止待機",
+  "market.dev.liveInput": "入力構造（原文なし）",
+  "market.dev.liveOutput": "出力構造（原文なし）",
+  "market.dev.liveReplay": "サニタイズ済み記録を再表示",
+  "market.dev.liveReplayOnly": "記録の再表示のみ。Hook やツールを再実行しません。",
+  "market.dev.status.waiting": "停止待機中",
+  "market.dev.status.running": "実行中",
+  "market.dev.status.passed": "成功",
+  "market.dev.status.refused": "拒否",
+  "market.dev.status.failed": "失敗",
+  "market.dev.status.cancelled": "取消",
+  "market.dev.status.timeout": "タイムアウト",
+  "market.dev.status.replayed": "記録再表示",
+  "market.dev.workbenchHelp":
+    "開発者モードは初期状態でオフです。投稿パッケージは隔離領域のみ、実運用 Hook の観察は現在の会話への別途接続が必要です。権限は拡大しません。",
+  "market.dev.liveNoUndo": "停止やタイムアウトで実行済みツールの副作用は取り消されません。",
 };

@@ -147,6 +147,10 @@ const RESTORABLE = new Set([
   "remember",
 ]);
 
+export function restoresToolText(name: string, redactor?: Redactor): redactor is Redactor {
+  return redactor?.mode.restore === true && RESTORABLE.has(name);
+}
+
 /**
  * Puts the conversation's masked spans back where the model must quote the
  * real text: the file tools' arguments. A `file_edit` whose `search` anchors
@@ -171,7 +175,7 @@ export function withDemask(inner: ToolGateway, redactor: Redactor | undefined): 
   return {
     list: () => inner.list(),
     invoke(call, signal) {
-      if (!RESTORABLE.has(call.name)) return inner.invoke(call, signal);
+      if (!restoresToolText(call.name, redactor)) return inner.invoke(call, signal);
       return inner.invoke({ ...call, arguments: demask(call.arguments) as JsonObject }, signal);
     },
   };

@@ -383,6 +383,8 @@ export const EXTENSION_LABELS: Record<ExtensionType, MessageKey> = {
   mcp: "admin.pr.ext.mcp",
   integration: "ext.point.integration",
   sop: "admin.pr.ext.sop",
+  hook: "ext.point.hook",
+  subagent: "ext.point.subagent",
 };
 
 /** The extension market rules as edited: a switch, the kinds allowed, and the sources as JSON. */

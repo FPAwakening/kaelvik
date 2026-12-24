@@ -1,22 +1,27 @@
 import type { LocalText } from "@kaelvik/extensions";
 import { localText } from "@kaelvik/extensions/local";
-import type { MessageKey } from "@kaelvik/i18n";
+import { MESSAGES, type MessageKey } from "@kaelvik/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
+  Attachment,
   InstalledView,
   MarketDetails,
   MarketItem,
   MarketResult,
   MarketState,
 } from "../../shared.js";
+import { HoronPanel } from "./HoronPanel.js";
 import { Icon } from "./Icon.js";
 import { useLocale, useT } from "./i18n.js";
 import { MagpiePanel } from "./MagpiePanel.js";
+import { MarketAuthor } from "./MarketAuthor.js";
+import { MarketDeveloper } from "./MarketDeveloper.js";
+import { MarketSessionRuntime } from "./MarketSessionRuntime.js";
 import { MarketSources } from "./MarketSources.js";
 
 type ExtensionTypeName = keyof MarketState["points"];
 
-type Tab = "browse" | "installed" | "updates" | "logs" | "sources";
+type Tab = "browse" | "installed" | "updates" | "logs" | "author" | "sources" | "developer";
 
 const STATUS: Record<InstalledView["status"], [label: MessageKey, tone: string]> = {
   active: ["market.status.active", "ok"],
@@ -33,6 +38,8 @@ const POINT_LABEL: Record<ExtensionTypeName, MessageKey> = {
   mcp: "ext.point.mcp",
   integration: "ext.point.integration",
   sop: "ext.point.sop",
+  hook: "ext.point.hook",
+  subagent: "ext.point.subagent",
 };
 const POINT_NOTE: Record<ExtensionTypeName, MessageKey> = {
   "hero-card": "ext.point.heroCard.note",
@@ -41,6 +48,8 @@ const POINT_NOTE: Record<ExtensionTypeName, MessageKey> = {
   mcp: "ext.point.mcp.note",
   integration: "ext.point.integration.note",
   sop: "ext.point.sop.note",
+  hook: "ext.point.hook.note",
+  subagent: "ext.point.subagent.note",
 };
 
 function size(bytes: number | undefined): string {
@@ -56,7 +65,19 @@ function size(bytes: number | undefined): string {
  * is checked against its signature and hashes in the main process before
  * anything is written; this page only shows what that check said.
  */
-export function Market({ onChanged }: { onChanged: () => void }) {
+export function Market({
+  onChanged,
+  onOpenSession,
+  onHoronReference,
+  sessionId,
+  sessionLabel,
+}: {
+  onChanged: () => void;
+  onOpenSession: (id: string) => void;
+  onHoronReference: (id: string, item: Attachment) => boolean;
+  sessionId?: string | undefined;
+  sessionLabel?: string | undefined;
+}) {
   const t = useT();
   const locale = useLocale();
   const [tab, setTab] = useState<Tab>("browse");
@@ -207,7 +228,7 @@ export function Market({ onChanged }: { onChanged: () => void }) {
                   : "tag"
               }
             >
-              {t(key)}
+              {t(Object.hasOwn(MESSAGES[locale], key) ? key : "market.log.other")}
             </span>
           </div>
         );
@@ -231,6 +252,13 @@ export function Market({ onChanged }: { onChanged: () => void }) {
   );
   const installedOf = (id: string, source: string) =>
     state.installed.find((item) => item.id === id && item.source === source);
+
+  const cardVersion = (item: MarketItem) => {
+    const installed = installedOf(item.id, item.source.id)?.version;
+    return installed && installed !== item.version
+      ? t("market.card.versions", { installed, catalog: item.version })
+      : `v${item.version}`;
+  };
 
   const actions = (item: {
     id: string;
@@ -395,6 +423,8 @@ export function Market({ onChanged }: { onChanged: () => void }) {
               ["installed", t("market.tab.installed", { n: state.installed.length })],
               ["updates", t("market.updates", { n: updates.length })],
               ["logs", t("market.logs")],
+              ["author", t("market.tab.author")],
+              ["developer", t("market.dev.title")],
               ["sources", t("market.tab.sources")],
             ] as const
           ).map(([id, label]) => (
@@ -417,6 +447,10 @@ export function Market({ onChanged }: { onChanged: () => void }) {
           ))}
         </div>
 
+        <div hidden={tab !== "author"}>
+          <MarketAuthor />
+        </div>
+        {tab === "developer" && <MarketDeveloper />}
         {(tab === "browse" || tab === "updates") && (
           <>
             {tab === "browse" && (
@@ -549,7 +583,7 @@ export function Market({ onChanged }: { onChanged: () => void }) {
                       {text(item.description)}
                     </span>
                     <span className="meta">
-                      {item.author ?? t("market.anonymous")} · v{item.version}
+                      {item.author ?? t("market.anonymous")} · {cardVersion(item)}
                       {item.size !== undefined && ` · ${size(item.size)}`}
                       {state.sources.length > 1 && ` · ${item.source.name}`}
                     </span>
@@ -577,6 +611,22 @@ export function Market({ onChanged }: { onChanged: () => void }) {
         )}
 
         {tab === "logs" && logList}
+        {tab === "installed" && (
+          <MarketSessionRuntime
+            key={JSON.stringify([
+              sessionId,
+              selected?.id,
+              state.disabled,
+              state.sourceRevision,
+              state.installed.map(({ id, version, status }) => [id, version, status]),
+            ])}
+            sessionId={sessionId}
+            sessionLabel={sessionLabel}
+            onOpenSession={onOpenSession}
+            state={state}
+            selected={selected}
+          />
+        )}
         {tab === "installed" && selected && (
           <section className="card market-detail installed-detail">
             <div className="row">
@@ -597,14 +647,24 @@ export function Market({ onChanged }: { onChanged: () => void }) {
             <p className="sub">{selected.reason ?? text(selected.description)}</p>
             {removing ? (
               <div className="market-banner warn">
-                {t("magpie.remove")}{" "}
+                {t(selected.id === "kaelvik.magpie" ? "magpie.remove" : "horon.remove")}{" "}
                 <button className="btn" type="button" onClick={() => setRemoving(false)}>
                   {t("common.cancel")}
                 </button>
               </div>
             ) : (
               selected.type === "integration" &&
-              selected.status === "active" && <MagpiePanel changed={reloadState} />
+              selected.status === "active" &&
+              (selected.id === "kaelvik.magpie" ? (
+                <MagpiePanel changed={reloadState} />
+              ) : selected.id === "kaelvik.horon-context" ? (
+                <HoronPanel
+                  key={`${sessionId}:${selected.version}`}
+                  sessionId={sessionId}
+                  sessionLabel={sessionLabel}
+                  onReference={onHoronReference}
+                />
+              ) : null)
             )}
             <details className="ext-meta">
               <summary>

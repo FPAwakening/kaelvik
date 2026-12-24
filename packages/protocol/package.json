@@ -1,6 +1,6 @@
 {
   "name": "@kaelvik/protocol",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Shapes shared by the desktop and the control plane",
   "license": "AGPL-3.0-only",

@@ -22,7 +22,8 @@ describe("core protocol schema", () => {
 
   it("freezes the method catalogue without duplicates", () => {
     const methods = schema.$defs.CoreMethod.enum ?? [];
-    expect(methods).toHaveLength(50);
+    expect(methods).toHaveLength(51);
+    expect(methods).toContain("memory.veto");
     expect(new Set(methods)).toHaveLength(methods.length);
     expect(methods).toEqual([...methods].sort());
     expect(methods).toEqual(expect.arrayContaining(["mcp.start", "mcp.write", "mcp.stop"]));

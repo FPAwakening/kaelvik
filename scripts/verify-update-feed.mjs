@@ -4,7 +4,7 @@
  * network checks `<server>/updates`. Run after `pnpm package` with the
  * release files dropped into the server's updates directory:
  *
- *   node scripts/verify-update-feed.mjs [updatesDir]
+ *   node scripts/verify-update-feed.mjs [updatesDir] [--mac]
  *
  * It starts a real control plane, points its updates root at the release
  * files (default: apps/desktop/release), then plays the client: parse
@@ -15,11 +15,13 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { verifyMacUpdate } from "./verify-mac-update.mjs";
 
 const release = resolve(process.argv[2] ?? "apps/desktop/release");
-const ymlPath = join(release, "latest.yml");
+const channel = process.argv[3] === "--mac" ? "latest-mac.yml" : "latest.yml";
+const ymlPath = join(release, channel);
 if (!existsSync(ymlPath)) {
-  console.error(`no latest.yml in ${release} — run pnpm package first`);
+  console.error(`no ${channel} in ${release} — run pnpm package first`);
   process.exit(1);
 }
 
@@ -27,13 +29,14 @@ const { createApp } = await import("../apps/server/dist/app.js");
 const { configFromEnv } = await import("../apps/server/dist/config.js");
 
 const data = join(tmpdir(), `kaelvik-feed-test-${process.pid}`);
+// The feed serves its own directory; copy the actual selected artifact.
+if (channel === "latest-mac.yml") await verifyMacUpdate(release);
 mkdirSync(join(data, "updates"), { recursive: true });
-// The feed serves its own directory: copy the small files, hardlink the big one cheaply.
-for (const name of ["latest.yml"]) copyFileSync(join(release, name), join(data, "updates", name));
+copyFileSync(ymlPath, join(data, "updates", channel));
 const yml = readFileSync(ymlPath, "utf8");
 const exeMatch = /^path: (.+)$/m.exec(yml);
 if (exeMatch === null) {
-  console.error("latest.yml carries no path");
+  console.error(`${channel} carries no path`);
   process.exit(1);
 }
 const exeName = exeMatch[1].trim();
@@ -42,8 +45,7 @@ if (existsSync(join(release, `${exeName}.blockmap`))) {
   copyFileSync(join(release, `${exeName}.blockmap`), join(data, "updates", `${exeName}.blockmap`));
 }
 
-process.env.KAELVIK_SERVER_ADMIN_TOKEN = "feed-test-admin-token-0123456789";
-const config = configFromEnv(process.env);
+const config = configFromEnv({ KAELVIK_SERVER_ADMIN_TOKEN: "feed-test-admin-token-0123456789" });
 const app = await createApp({ ...config, dataDir: data, port: 0 }, { logger: false });
 await app.listen(0);
 const address = app.getHttpServer().address();
@@ -60,8 +62,8 @@ const ok = (name, cond, extra = "") => {
 
 try {
   // 1. latest.yml, exactly where the generic provider looks for it.
-  const feedResponse = await fetch(`${base}/latest.yml`);
-  ok("latest.yml served", feedResponse.status === 200);
+  const feedResponse = await fetch(`${base}/${channel}`);
+  ok(`${channel} served`, feedResponse.status === 200);
   ok("yaml content type", (feedResponse.headers.get("content-type") ?? "").includes("yaml"));
   const served = await feedResponse.text();
   ok("version survives", served.includes("version:"));

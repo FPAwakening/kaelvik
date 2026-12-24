@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { frontMatter } from "@kaelvik/agent-runtime";
 import type { MagpieOptions, MagpieView, McpStatus } from "../shared.js";
 import { t } from "./i18n.js";
+import { agentTransport, prepareAgent, readAgent } from "./magpie-agent.js";
 import type { Market } from "./market.js";
 import type { McpServer, ModelProfile, SettingsStore } from "./settings.js";
 
@@ -25,6 +26,7 @@ function valid(v: unknown): v is MagpieOptions {
   if (!v || typeof v !== "object") return false;
   const o = v as MagpieOptions;
   return (
+    (o.agent === undefined || typeof o.agent === "boolean") &&
     Number.isInteger(o.port) &&
     o.port > 0 &&
     o.port < 65536 &&
@@ -134,6 +136,7 @@ export class Magpie {
   skills: SharedSkill[] = [];
   instructions = "";
   servers: McpServer[] = [];
+  #revision = "";
   #version = "";
   #synced = 0;
   #failure = "";
@@ -142,6 +145,8 @@ export class Magpie {
   #queue = Promise.resolve();
   constructor(
     private host: {
+      home?: string;
+      pluginFile?: string;
       settings: SettingsStore;
       market: Market;
       changed: () => Promise<void>;
@@ -155,6 +160,7 @@ export class Magpie {
     const conflict = this.host.settings.mcpServers().some((s) => s.name.toLowerCase() === "magpie");
     return {
       options,
+      ...(this.host.pluginFile ? { pluginFile: this.host.pluginFile } : {}),
       connected: !!this.#version,
       ...(this.#version ? { version: this.#version } : {}),
       ...(this.#synced ? { synced: this.#synced } : {}),
@@ -189,6 +195,7 @@ export class Magpie {
   }
   async #clear() {
     this.#generation++;
+    this.#revision = "";
     this.#version = "";
     this.#synced = 0;
     this.#failure = "";
@@ -201,21 +208,25 @@ export class Magpie {
   async reconcile() {
     const enabled = await this.host.market.integrationAllowed().catch(() => false);
     if (!enabled) {
+      this.host.settings.agentModelOnly = !!this.host.settings.magpie?.options.agent;
       if (this.#enabled) {
         this.#enabled = false;
         await this.#clear();
       }
       return;
     }
-    if (this.#enabled) return;
+    if (this.#enabled && !this.host.settings.magpie?.options.agent) return;
     this.#enabled = true;
     if (this.host.settings.magpie) await this.run("sync");
   }
   async tick() {
     const wasEnabled = this.#enabled;
     await this.reconcile();
-    if (wasEnabled && this.#enabled && this.host.settings.magpie?.options.auto)
-      await this.run("sync");
+    const options = this.host.settings.magpie?.options;
+    if (wasEnabled && this.#enabled && options?.auto && !options.agent) await this.run("sync");
+  }
+  async disabledByUser() {
+    if (this.host.settings.magpie?.options.agent) await this.run("disconnect");
   }
   async run(action: unknown, input?: unknown): Promise<MagpieView | { error: string }> {
     const task = this.#queue.then(() => this.#run(action, input));
@@ -225,20 +236,121 @@ export class Magpie {
     );
     return task.catch(() => ({ error: t("magpie.unavailable") }));
   }
+  async #agent(options: MagpieOptions, save: boolean) {
+    const { market, settings } = this.host;
+    const home = this.host.home ?? homedir();
+    const generation = this.#generation;
+    try {
+      if (save && settings.magpie && !settings.magpie.options.agent)
+        return { error: t("magpie.agentDisconnect") };
+      if (this.host.signed()) throw Error();
+      if (save) {
+        await settings.setMagpie(options);
+        await prepareAgent(home);
+      }
+      settings.agentModelOnly = true;
+      const { profile, skills, instructions, revision, mcp } = await readAgent(
+        home,
+        options,
+        root(),
+      );
+      if (
+        !(await market.integrationAllowed()) ||
+        generation !== this.#generation ||
+        this.host.signed()
+      )
+        throw Error();
+      if (revision === this.#revision) {
+        if (save) await this.host.changed();
+        return this.view();
+      }
+      const active = ++this.#generation;
+      const authorized = () =>
+        active === this.#generation &&
+        !this.host.signed() &&
+        JSON.stringify(settings.magpie?.options) === JSON.stringify(options);
+      const authorize = async () => {
+        if (!authorized()) throw Error();
+        const current = await readAgent(home, options, root());
+        if (current.revision !== revision || !(await market.integrationAllowed()) || !authorized())
+          throw Error();
+        return current;
+      };
+      profile.transport = agentTransport(
+        profile.baseUrl,
+        async () => (await authorize()).credential,
+      );
+      this.#revision = revision;
+      this.#version = "Agent";
+      this.#synced = Date.now();
+      this.#failure = "";
+      settings.integrated = [profile];
+      this.skills = skills;
+      this.instructions = instructions;
+      this.servers = mcp
+        ? [
+            {
+              id: "kaelvik.magpie",
+              name: "Magpie",
+              command: mcp.url,
+              args: [],
+              env: {},
+              enabled: true,
+              revision,
+              headers: async () => {
+                try {
+                  const checked = (await authorize()).mcp;
+                  if (!checked) throw Error();
+                  return checked.headers;
+                } catch {
+                  throw Error(t("magpie.agentError"));
+                }
+              },
+            },
+          ]
+        : [];
+      await this.host.changed();
+      await market.reportSync("synced", t("magpie.summary", { models: 1, skills: skills.length }));
+      return this.view();
+    } catch {
+      const error = t("magpie.agentError");
+      if (settings.magpie?.options.agent && (this.#revision || !this.#failure)) {
+        settings.agentModelOnly = true;
+        await this.#clear();
+        this.#failure = error;
+        await market.reportSync("failed", error);
+      }
+      return { error };
+    }
+  }
   async #run(action: unknown, input: unknown): Promise<MagpieView | { error: string }> {
     const { market, settings } = this.host;
     if (action === "disconnect") {
       await this.#clear();
       await settings.setMagpie(undefined);
+      settings.agentModelOnly = false;
+      await this.host.changed();
       await market.reportSync("disconnected");
       return this.view();
     }
     if (!this.#enabled || !(await market.integrationAllowed())) return { error: t("magpie.off") };
-    if (action === "view") return this.view();
+    if (action === "view") {
+      const saved = settings.magpie?.options;
+      if (saved?.agent) await this.#agent(saved, false);
+      return this.view();
+    }
     if (action !== "sync" && action !== "detect") return { error: t("main.market.badRequest") };
     const given = input ?? settings.magpie?.options;
     if (!valid(given)) return { error: t("magpie.invalid") };
     const { port, models, skills, instructions, mcp, auto } = given;
+    if (given.agent) {
+      if (action !== "sync" || !models || auto) return { error: t("magpie.agentError") };
+      return this.#agent(
+        { agent: true, port, models, skills, instructions, mcp, auto },
+        input !== undefined,
+      );
+    }
+    if (settings.magpie?.options.agent) return { error: t("magpie.agentError") };
     const options = { port, models, skills, instructions, mcp, auto };
     if (mcp && this.host.signed() && input !== undefined && !settings.magpie?.options.mcp)
       return { error: t("magpie.policy") };

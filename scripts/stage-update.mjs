@@ -11,8 +11,9 @@
 // the feed serves whatever is staged. A desktop only updates forward,
 // so a real rollback means building the old tag with a new version
 // number; staging the old files restores what the feed would have been.
-import { copyFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { verifyMacUpdate } from "./verify-mac-update.mjs";
 
 const args = process.argv.slice(2);
 const at = args.indexOf("--data");
@@ -29,9 +30,15 @@ if (statSync(source, { throwIfNoEntry: false }) === undefined) {
 }
 
 const FEED = /^(latest.*\.yml|.+\.(exe|dmg|AppImage|blockmap))$/;
+const mac = existsSync(join(source, "latest-mac.yml")) ? await verifyMacUpdate(source) : undefined;
+const macZips = new Set(mac?.zips.flatMap((zip) => [zip, `${zip}.blockmap`]));
 const files = readdirSync(source).filter(
   (name) =>
-    FEED.test(name) && name !== "builder-debug.yml" && name !== "builder-effective-config.yaml",
+    macZips.has(name) ||
+    (FEED.test(name) &&
+      !name.endsWith(".zip.blockmap") &&
+      name !== "builder-debug.yml" &&
+      name !== "builder-effective-config.yaml"),
 );
 if (files.length === 0) {
   console.error(`Nothing to stage in ${source}: no installers or feed files.`);
@@ -39,6 +46,10 @@ if (files.length === 0) {
 }
 
 mkdirSync(updates, { recursive: true });
-for (const name of files) copyFileSync(join(source, name), join(updates, name));
+// Stage payloads before exposing the new metadata to polling clients.
+for (const name of files.filter((name) => !name.endsWith(".yml")))
+  copyFileSync(join(source, name), join(updates, name));
+for (const name of files.filter((name) => name.endsWith(".yml")))
+  copyFileSync(join(source, name), join(updates, name));
 console.log(`Staged ${files.length} file(s) into ${updates}:`);
 for (const name of files) console.log(`  ${name}`);

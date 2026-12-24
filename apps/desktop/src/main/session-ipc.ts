@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { type CoreGateway, guardModel, spansForNotice } from "@kaelvik/agent-runtime";
+import {
+  type CoreGateway,
+  guardModel,
+  inspectContext,
+  spansForNotice,
+} from "@kaelvik/agent-runtime";
 import { compact, type Message } from "@kaelvik/engine";
 import { dialog } from "electron";
 import type { SessionPage, SessionSummary } from "../shared.js";
@@ -16,8 +21,10 @@ import {
   type Queued,
   release,
 } from "./context.js";
+import { market } from "./extras-ipc.js";
 import type { Host } from "./host.js";
 import { t } from "./i18n.js";
+import { validMarketProcedure } from "./market-runtime.js";
 import { readMemory, updateMemory } from "./recent.js";
 import { charsOf, clipForView, Recent } from "./session-cache.js";
 import { completeHistory, contiguousPage } from "./session-history.js";
@@ -296,6 +303,10 @@ async function submit(
     !(await ready(c))
   )
     return false;
+  if (c.runtimeChanging) {
+    host.tell(c, { type: "notice", text: t("main.market.runtimeBusy") });
+    return false;
+  }
   if (!c.running && c.browser) {
     const valid = await c.browser.validatePaneHandoff();
     if (ctx().active !== c || c.rewinding) return false;
@@ -330,12 +341,21 @@ export function registerSessionIpc(h: Host): void {
   );
   handle("session:mode", async (next: unknown, procedure: unknown) => {
     const c = ctx().active;
-    if (c !== undefined) {
+    if (c !== undefined && !c.runtimeChanging) {
       const chosen =
         next === "sop" && typeof procedure === "string"
           ? { mode: "sop" as const, procedure, step: 0 }
           : { ...FREE, mode: next === "plan" ? ("plan" as const) : ("agent" as const) };
       if (c.running === undefined) {
+        if (c.marketProcedure) {
+          c.runtimeChanging = true;
+          try {
+            await market.saveRuntimeSelection(c.project, c.id, "sop", null);
+            delete c.marketProcedure;
+          } finally {
+            delete c.runtimeChanging;
+          }
+        }
         c.flow = chosen;
         c.pendingFlow = undefined;
         await host.applyFlow(c);
@@ -360,6 +380,12 @@ export function registerSessionIpc(h: Host): void {
     const c = ctx().active;
     if (c === undefined || !(await ready(c)) || c.running !== undefined || c.flow.mode === "agent")
       return host.flowState();
+    if (c.runtimeChanging) return host.flowState();
+    if (!(await validMarketProcedure(market, c, host.policy()))) {
+      await host.applyFlow(c);
+      host.tell(c, { type: "notice", text: t("main.market.runtimeRevoked") });
+      return host.flowState();
+    }
     const last = c.history.at(-1);
     const proposed =
       last?.role === "assistant"
@@ -392,6 +418,10 @@ export function registerSessionIpc(h: Host): void {
       c.flow = { ...c.flow, step: step.index + 1 };
     } else {
       c.flow = { ...FREE };
+      if (c.marketProcedure) {
+        await market.saveRuntimeSelection(c.project, c.id, "sop", null);
+        delete c.marketProcedure;
+      }
     }
     await host.applyFlow(c);
     if (c.step !== undefined) {
@@ -429,6 +459,22 @@ export function registerSessionIpc(h: Host): void {
   });
   // `/compact`: the older part of the conversation is summarized now rather than
   // when the window fills; the newest exchanges stay verbatim.
+  handle("session:inspect-context", async (id: unknown, query: unknown) => {
+    const c = ctx().active;
+    if (
+      !c ||
+      id !== c.id ||
+      typeof query !== "string" ||
+      query.length > 48 ||
+      c.rewinding ||
+      !(await completeHistory(c)) ||
+      ctx().active !== c ||
+      host.live.get(c.id) !== c ||
+      c.rewinding
+    )
+      return null;
+    return inspectContext(c.history, c.session?.checkpoint, query);
+  });
   handle("session:compact", async () => {
     const c = ctx().active;
     if (c !== undefined && !(await ready(c)))
@@ -473,7 +519,9 @@ export function registerSessionIpc(h: Host): void {
       ok: true,
       message: result.fallback
         ? t("main.compact.fail", { n: result.checkpoint.upTo - before })
-        : t("main.compact.done", { n: result.checkpoint.upTo - before }),
+        : t(result.checkpoint.receipt?.partial ? "main.compact.partial" : "main.compact.done", {
+            n: result.checkpoint.upTo - before,
+          }),
     };
   });
   handle("session:unqueue", async (id: unknown, action: unknown) => {

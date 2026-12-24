@@ -978,6 +978,8 @@ export const EXTENSION_TYPES = [
   "mcp",
   "sop",
   "integration",
+  "hook",
+  "subagent",
 ] as const;
 export type ExtensionType = (typeof EXTENSION_TYPES)[number];
 

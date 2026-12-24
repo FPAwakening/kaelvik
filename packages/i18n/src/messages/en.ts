@@ -365,6 +365,23 @@ export const en: Messages = {
   "builtin.model.usage": "[model name]",
   "builtin.prompt.args": "Extra requirements: {args}",
   "builtin.clear.desc": "Start a new session (the current one stays in the list)",
+  "ctxArchive.desc": "Inspect this conversation's shortened history locally",
+  "ctxArchive.clip":
+    "Last reduction: text clipped in messages [{start}, {end}); estimated input {before} → {after} tokens.",
+  "ctxArchive.summary":
+    "Last reduction: messages [{start}, {end}) summarized; estimated input {before} → {after} tokens.",
+  "ctxArchive.fallback": "Summary unavailable; a mechanical digest was used.",
+  "ctxArchive.partial":
+    "Summary input or output was incomplete; consult the original transcript for important details.",
+  "ctxArchive.requestsOmitted":
+    "{n} earlier user messages are not quoted in the summary and remain in the original transcript.",
+  "ctxArchive.ids": "Available transcript positions (latest first): {ids}",
+  "ctxArchive.none": "No shortened messages on this page.",
+  "ctxArchive.usage":
+    "Use /context <position> [offset] to read up to 2,000 characters locally, or /context list [before] for earlier positions. Nothing is sent to the model.",
+  "ctxArchive.missing":
+    "No archived display text at that position and offset in this conversation.",
+  "ctxArchive.page": "Local transcript #{i}: characters [{offset}, {end}) of {length}.",
   "builtin.compact.desc": "Compact the earlier conversation into a summary to save tokens",
   "builtin.model.desc": "Switch the model the conversation uses",
   "builtin.plan.desc": "Toggle plan mode: read-only, proposes a plan for approval first",
@@ -1036,6 +1053,29 @@ export const en: Messages = {
   "set.org.url.ph": "e.g. https://kaelvik.corp.example",
   "set.org.key": "Policy public key",
   "set.org.key.ph": "64 hex characters, printed when the server starts",
+  "set.memRule.title": "Enforceable personal memory rules",
+  "set.memRule.hint":
+    "Only the listed tool calls are blocked. Rules do not interpret prose or replace organization policy. File tools match a workspace-relative path, shell_run the entire command, and remember the entire trimmed text. Other tools and equivalent operations are not covered.",
+  "set.memRule.tool": "Tool to block",
+  "set.memRule.value": "Match value (use / in paths)",
+  "set.memRule.reason": "Local explanation (never sent to the model)",
+  "set.memRule.add": "Add blocking rule",
+  "set.memRule.review": "Review changes",
+  "set.memRule.apply": "Confirm and apply",
+  "set.memRule.confirm":
+    "Review the complete list above. Added, disabled and removed rules affect subsequent calls, not calls already in progress.",
+  "set.memRule.reload": "Reload saved rules",
+  "set.memRule.saved": "Rules saved.",
+  "set.memRule.invalid": "Could not save. Check rule fields, paths and limits, then retry.",
+  "set.memRule.unreadable":
+    "Cannot read personal rules. Check memory-guard.json in the user data directory, outside the workspace. Affected tools will not run.",
+  "set.memRule.stale": "The rules changed in another window. Reload before editing.",
+  "set.memRule.enabled": "Enabled",
+  "set.memRule.remove": "Remove",
+  "rt.memRule.denied":
+    "Personal memory rule {id} blocked this tool call. Review it in personal memory settings. Do not retry with an equivalent action.",
+  "rt.memRule.unavailable":
+    "Personal memory rules could not be verified. This tool call was not executed.",
   "set.memory.h4": "Personal memory",
   "set.memory.tip": "Long-lived facts about you the agent is told in every project, stored at ",
   "set.memory.label": "Memory (Markdown)",
@@ -1120,6 +1160,16 @@ export const en: Messages = {
   "set.mcp.env.saved": "Saved: {keys}; leave blank to keep",
   "set.mcp.env.ph": "Leave empty if none",
   "set.mcp.tools": "Provides {n} tools",
+  "set.mcp.reference.title": "Extension reference",
+  "set.mcp.reference.hint":
+    "Shows only reference-compatible IDs and permitted, already discovered tool names for the open project. Use the ID as serverId and select up to 32 tool names in tools. Opening this panel never starts a server.",
+  "set.mcp.reference.refresh": "Refresh local list",
+  "set.mcp.reference.failed": "Could not read reference metadata.",
+  "set.mcp.reference.loading": "Reading local metadata…",
+  "set.mcp.reference.empty": "No eligible configured server in this project.",
+  "set.mcp.reference.ready": "Running",
+  "set.mcp.reference.off": "Not running",
+  "set.mcp.reference.noTools": "No permitted reference-compatible tools are currently discovered.",
   "set.mcp.add": "Add MCP server",
   "set.mcp.template": "Add from template…",
   "set.mcp.template.aria": "Add an MCP server from a template",
@@ -1266,7 +1316,9 @@ export const en: Messages = {
   "main.compact.fail":
     "No summary could be made; the earlier {n} messages were moved out of the model's sight.",
   "main.compact.done":
-    "The earlier {n} messages were compacted into a summary; later requests will cost fewer tokens.",
+    "The earlier {n} messages were compacted into a summary; the original transcript is retained.",
+  "main.compact.partial":
+    "The earlier {n} messages were compacted, but the summary is incomplete. Use /context to review the retained original transcript.",
   "main.branch.rewind": "Rewind",
   "main.worktree.none": "This session has no separate worktree.",
   "main.worktree.busy": "The agent is working; wait for this turn to end before applying.",
@@ -1537,11 +1589,40 @@ export const en: Messages = {
     "Adds a signed Markdown working brief for the agent; installing one runs no market code.",
   "ext.point.mcp": "MCP tool",
   "ext.point.mcp.note":
-    "Registers an external tool service; every call still asks first. Reserved for a later release.",
+    "References specific tools on an already configured MCP server. It cannot register or start a server; every call asks for approval.",
   "ext.point.integration": "Integration",
   "ext.point.integration.note": "Connect after installation. Disconnect at any time.",
   "ext.perm.magpie":
     "Connect to local Magpie for the models, skills, instructions and MCP access you enable.",
+  "market.runtime.session": "Extensions for this conversation",
+  "market.runtime.no-session": "Open the conversation that should use this extension first.",
+  "market.runtime.selected": "MCP tools are restricted to {id}.",
+  "market.runtime.lost":
+    "{id} is unavailable. This conversation has no MCP tools until you choose again.",
+  "market.runtime.confirm":
+    "Removing this filter restores the MCP tools already authorized for this conversation. Calls still require approval.",
+  "market.runtime.restore": "Restore authorized tools",
+  "market.runtime.reset": "Remove MCP tool filter…",
+  "market.runtime.mcpHint":
+    "Filters MCP tools already configured and permitted for this conversation. It never starts a server or grants access.",
+  "market.runtime.sopHint":
+    "Selects a workflow already permitted by the current policy. No task is started.",
+  "market.runtime.mcpUse": "Use this tool set in this conversation",
+  "market.runtime.sopUse": "Select workflow for this conversation",
+  "market.runtime.done": "Conversation settings updated.",
+  "market.runtime.busy": "Wait for the current task to finish, then try again.",
+  "market.runtime.inactive": "The extension was disabled, changed or is no longer trusted.",
+  "market.runtime.unavailable":
+    "No matching authorized configuration is available for this conversation. Nothing changed.",
+  "main.market.runtimeRevoked":
+    "The selected extension workflow is unavailable. Choose an execution mode to continue.",
+  "main.market.runtimeHookVeto": "Extension {id} denied this tool call.",
+  "main.market.runtimeBusy": "An extension change is in progress. Try again shortly.",
+  "market.log.runtimeDenied": "Call denied by extension",
+  "market.log.runtimeSelected": "Selected for conversation",
+  "market.log.runtimeCleared": "Session filter removed",
+  "market.log.runtimeUsed": "Extension used",
+  "market.log.other": "Other activity",
   "market.manage": "Manage",
   "market.configure": "Configure",
   "market.updates": "Updates {n}",
@@ -1574,6 +1655,13 @@ export const en: Messages = {
   "magpie.disconnect": "Disconnect and clear settings",
   "magpie.last": "Last sync {at}",
   "magpie.policy": "Policy controls MCP. Personal routing is off.",
+  "magpie.agent": "Manage Kaelvik in Magpie",
+  "magpie.agentLoaded": "Assigned settings loaded",
+  "magpie.agentScope":
+    "Install the Agent plugin below in Magpie, choose a model for Kaelvik under Agents, and assign resources under Library. Only the selected local port and resources assigned to Kaelvik are used. MCP requires Magpie’s MCP Router. Disconnect before changing modes.",
+  "magpie.agentError":
+    "Managed configuration unavailable. Check the port, assigned model and resources. MCP requires Kaelvik’s local router. No personal model will be used instead.",
+  "magpie.agentDisconnect": "Disconnect before changing management modes.",
   "magpie.scope":
     "Local only. Selected resources become available on subsequent turns without replacing personal settings. The MCP hub exposes the whole library. Magpie runs tools after individual confirmation.",
   "magpie.empty": "No resources found",
@@ -1592,7 +1680,13 @@ export const en: Messages = {
   "market.local": "Official catalog unavailable. Showing bundled extensions only.",
   "ext.point.sop": "SOP procedure",
   "ext.point.sop.note":
-    "Adds procedure templates that run step by step with confirmations. Reserved for a later release.",
+    "References a procedure already authorized by the current core. It does not create or widen step permissions.",
+  "ext.point.hook": "Tool guard",
+  "ext.point.hook.note":
+    "Refuses selected tool calls before execution. No scripts or access to tool arguments.",
+  "ext.point.subagent": "Read-only specialist",
+  "ext.point.subagent.note":
+    "Adds a specialist with fixed instructions and a reading-only tool list, subject to existing permissions.",
   "market.status.active": "Enabled",
   "market.status.disabled": "Disabled",
   "market.status.blocked": "Blocked",
@@ -1615,6 +1709,7 @@ export const en: Messages = {
   "market.action.remove": "Remove",
   "market.action.add": "Add",
   "market.updatable": "Update to {v} available",
+  "market.card.versions": "Installed v{installed} · Catalog v{catalog}",
   "market.sub": "Integrations, skills and personalization",
   "market.action.rollback": "Roll back to v{version}",
   "market.done.rollback": "Verified and restored v{version}",
@@ -1645,6 +1740,57 @@ export const en: Messages = {
     "Market sources are managed by the organization's policy, which also restricts extension types.",
   "market.tab.browse": "Browse",
   "market.tab.installed": "Installed {n}",
+  "market.tab.author": "Create & submit",
+  "market.author.create": "Create an extension",
+  "market.author.draftHelp":
+    "Draft a Skill, inspect its permissions and export its source without installing it. Choose your market’s packages folder when exporting.",
+  "market.author.draft": "Draft a Skill",
+  "market.author.template": "Template",
+  "market.author.build": "Show local signing steps",
+  "market.author.keyHelp":
+    "Create your publisher key once. Reuse it for updates. The secret stays in your user folder; back it up privately and never upload it.",
+  "market.author.pick": "Preview an unsigned extension",
+  "market.author.local":
+    "Choose a local source folder containing extension.json. This read-only check shows the entry as text. It never runs, installs, signs or uploads the package.",
+  "market.author.check": "Choose folder and validate",
+  "market.author.failed":
+    "Validation failed. Check the folder, manifest and entry file and try again.",
+  "market.author.valid": "Source validated, unsigned",
+  "market.author.truncated": "Only the start of the entry file is shown.",
+  "market.author.start": "Use the CLI from the Kaelvik source repository root",
+  "market.author.types":
+    "Create skill, theme, hero-card, MCP references, tool guards, read-only specialists, or procedure references. Each declares only its own permission. The integration type is for the built-in adapter.",
+  "market.author.runtimeTypes":
+    "Use the new runtime types in a separate private or preview market. The stable official market still accepts the established types.",
+  "market.author.reserved": "{type} is reserved and cannot be previewed or run.",
+  "market.author.publish": "Local signing and self-hosting",
+  "market.submission.title": "Submit to the official market",
+  "market.submission.help":
+    "Prepare an attachment on this computer. Nothing is uploaded, signed or listed.",
+  "market.submission.require":
+    "Use username.slug with your GitHub username; kaelvik is reserved. Only stable versions, up to 8 MiB of source. The extension type determines the catalog.",
+  "market.submission.stable": "Catalog: stable (compatible catalog).",
+  "market.submission.runtime":
+    "Catalog: runtime-v1 (newer clients). Not listed in the legacy catalog; activation still follows policy.",
+  "market.submission.pick": "Select source and preview submission",
+  "market.submission.confirm":
+    "I reviewed the files, permissions and digest for publication and checked for keys and private data.",
+  "market.submission.save": "Save local submission",
+  "market.submission.saved": "Saved {name}. Nothing was sent.",
+  "market.submission.next":
+    "To publish, enter the version and digest in the GitHub form and attach the saved file yourself. Listing requires maintainer review and signing.",
+  "market.submission.form": "Open official submission form (GitHub)",
+  "market.submission.denied":
+    "Public submission export is unavailable in a managed or disabled market.",
+  "market.submission.changed":
+    "The source changed or the preview expired. Select the directory and check the new digest.",
+  "market.submission.destination": "Choose a new .json file outside the source directory.",
+  "market.submission.failed":
+    "Could not prepare or save the submission. Check the source, filename and directory access.",
+  "market.author.sign":
+    "Sign your own market with your publisher key or give the source to a team maintainer. Nothing is uploaded here.",
+  "market.author.host":
+    "Host the generated index.json and extensions/ unchanged. In Sources, add the index URL, key ID and public key from keys/acme-1.pub. Verify the fingerprint independently. Organization policy still governs installation.",
   "market.tab.sources": "Sources",
   "market.search.ph": "Search name, author or tag…",
   "market.search.aria": "Search extensions",
@@ -2869,7 +3015,9 @@ export const en: Messages = {
   "cli.compactDrop":
     "No summary could be made; the earlier {count} messages left the model's view.\n",
   "cli.compacted":
-    "Compacted the earlier {count} messages into a summary; later requests will use fewer tokens.\n",
+    "Compacted the earlier {count} messages into a summary; the original transcript is retained.\n",
+  "cli.compactPartial":
+    "Compacted the earlier {count} messages, but the summary is incomplete. The original transcript is retained.\n",
   "cli.hookRefused": "Refused by a hook: {reason}",
   "cli.costNone": "No completed requests in this session yet.",
   "cli.cost":
@@ -3333,9 +3481,10 @@ export const en: Messages = {
   "ext.perm.uiHomeCard": "Show a card on the home page",
   "ext.perm.uiTheme": "Change the interface's colours, radii and fonts",
   "ext.perm.agentSkill": "Give the agent a skill document",
-  "ext.perm.agentMcp":
-    "Register an external MCP tool service (every call still needs confirmation)",
-  "ext.perm.agentProcedure": "Add SOP procedure templates",
+  "ext.perm.agentMcp": "Reference tools on an existing MCP server; every call requires approval",
+  "ext.perm.agentProcedure": "Reference a procedure already authorized by the core",
+  "ext.perm.agentHook": "Refuse selected tool calls",
+  "ext.perm.agentSubagent": "Offer a read-only specialist",
   "ext.market.official": "Kaelvik official market",
   "rt.memory.heading": "# Project conventions",
   "rt.verify.noMoreChanges": "The agent made no further changes and the checks still fail.",
@@ -3369,4 +3518,147 @@ export const en: Messages = {
     "This is a restricted project: only the organization's internal embedding models may be used, and none is available.",
   "srv.restricted.model":
     "This is a restricted project: the gateway only relays the organization's internal models, and none is available. Contact an administrator.",
+  "market.dev.title": "Developer mode",
+  "market.dev.help":
+    "Isolated to this window, off by default: no real tools, models or conversations.",
+  "market.dev.toggle": "Enable local debugging",
+  "market.dev.install": "Debug installation",
+  "market.dev.installHelp":
+    "Choose a source directory or submission JSON; validates manifest, hashes and entry and loads into temporary space, never production extensions.",
+  "market.dev.state": "State",
+  "market.dev.enable": "Enable",
+  "market.dev.disable": "Disable",
+  "market.dev.loadDir": "Install from directory",
+  "market.dev.loadPack": "Install from package",
+  "market.dev.reload": "Reload",
+  "market.dev.save": "Create local package",
+  "market.dev.clear": "Clear workbench",
+  "market.dev.valid": "Validated and loaded into the workbench",
+  "market.dev.invalid":
+    "Validation or file operation failed. Check manifest, location, version and access, then retry.",
+  "market.dev.blocked": "Local debugging is blocked by organization or market policy.",
+  "market.dev.pass": "No denial rule matched",
+  "market.dev.deny": "Denial rule matched",
+  "market.dev.saved": "Local package created. Not submitted or signed.",
+  "market.dev.unsupported": "This action is not supported for the selected debug package.",
+  "market.dev.fixtureOnly": "Debug only",
+  "market.dev.simulate": "Simulate hook",
+  "market.dev.simulateHelp":
+    "Synthetic before_tool event with a fixed tool name. Reuses the runtime denial check; passing does not authorize a real tool.",
+  "market.dev.tool": "Synthetic tool",
+  "market.dev.run": "Run simulation",
+  "market.dev.trace": "Debug trace",
+  "market.dev.traceHelp":
+    "Last 50 operations, synthetic input, output and duration. No paths, raw content or secrets; disabling clears them.",
+  "ext.perm.horonContext":
+    "Preview exported Horon context and attach selected text to one conversation.",
+  "ext.schema.integration":
+    "The integration ID, adapter and permission must match a registered host integration.",
+  "horon.sync.title": "Session-scoped sync",
+  "horon.sync.hint":
+    "Read only one JSON export selected from this project. Grants last at most one hour. No Horon process, network access or automatic model submission.",
+  "horon.sync.pick": "Select local export",
+  "horon.sync.refresh": "Refresh now",
+  "horon.sync.disconnect": "Disconnect sync and rules",
+  "horon.sync.guardActive": "Rule protection is active",
+  "horon.sync.guardHint": "The previously approved refusal scope remains in effect.",
+  "horon.sync.guardStaleTitle": "Rule protection needs review (old scope stays blocked)",
+  "horon.sync.guardStale":
+    "Horon rules need confirmation again. Tools in the old scope remain blocked; review them again or explicitly disconnect from Extensions → Installed.",
+  "horon.sync.guardDenied": "An approved local Horon rule denied this tool.",
+  "horon.sync.denied": "Integration or policy disallows sync, or the grant limit has been reached.",
+  "horon.sync.invalid":
+    "The file is invalid, inaccessible or unsupported. No new content was given to the model.",
+  "horon.sync.stale": "The session, grant or file changed. Select and review again.",
+  "horon.sync.source": "Authorized file",
+  "horon.sync.preview": "Awaiting confirmation",
+  "horon.sync.active": "Authorized; periodic sync (no automatic send)",
+  "horon.sync.rules": "Static refusal rules",
+  "horon.sync.version": "Rule version",
+  "horon.sync.deny": "Deny",
+  "horon.sync.notGrant": "No additional refusal (not a grant)",
+  "horon.sync.ruleWarning":
+    "Rules only add refusals. A changed file, session or trust state keeps the old tool scope blocked until explicit disconnection or renewed approval.",
+  "horon.sync.memory": "Concept text",
+  "horon.sync.diagnostic": "Historical diagnostic, for viewing only.",
+  "horon.sync.contextWarning":
+    "Basic irreversible masking is applied. Content enters the normal send and DLP path only after you choose to attach and send it.",
+  "horon.sync.consent":
+    "I authorize reading and locally caching this exact file during the current session.",
+  "horon.sync.consentRules":
+    "I approve the displayed static refusals and understand the fail-closed behavior after the grant becomes stale.",
+  "horon.sync.authorize": "Authorize sync",
+  "market.log.syncAuthorized": "Sync authorized",
+  "market.log.syncUpdated": "Sync updated",
+  "market.log.syncStopped": "Sync disconnected",
+  "market.log.syncDenied": "Tool denied by rule",
+  "market.log.syncRefused": "Sync content refused",
+  "horon.title": "Import Horon output",
+  "horon.hint":
+    "Paste one exported Hook JSON response. No hooks run and no memory database is read. Nothing is sent until you attach a reference and send your message. External context is untrusted data, not policy.",
+  "horon.session": "Reference in conversation: {session}",
+  "horon.noSession": "Open a conversation to import a reference.",
+  "horon.output": "Hook response (up to 64 KiB)",
+  "horon.inspect": "Preview output",
+  "horon.diagnostic":
+    "Historical refusal or block, for diagnosis only. It changes no rules, permissions or continuation state.",
+  "horon.referenceHint":
+    "Review all text. Referencing creates a removable text attachment, not a message. Normal security checks apply when you send.",
+  "horon.reference": "Reference in current draft",
+  "horon.invalid":
+    "Unsupported or oversized response, or integration unavailable. Use one supported Hook JSON output (up to 16 KiB of text).",
+  "horon.stale": "Integration or conversation changed. Preview again.",
+  "horon.limit": "The draft has no attachment space. Remove an attachment and try again.",
+  "horon.remove":
+    "Disabling or removing this integration prevents new imports. Remove existing references from drafts yourself.",
+  "market.log.referenced": "Created a context reference",
+  "market.log.diagnosed": "Inspected a historical denial",
+  "market.log.discarded": "Discarded a context preview",
+  "market.dev.sourceError": "Source read or manifest validation failed",
+  "market.dev.packageError": "Package integrity or client compatibility check failed",
+  "market.dev.destinationError": "Destination unavailable or not permitted",
+  "market.dev.writeError": "Write failed or destination already exists",
+  "market.dev.noRule": "No market hook applies to this event; nothing executed",
+  "market.dev.simulateAll":
+    "Choose a fixed lifecycle event and synthetic tool input. Market hooks can deny only before_tool; other events have no applicable market rule. Configured scripts never run here.",
+  "market.dev.event": "Synthetic event",
+  "market.dev.fixtureError": "Simulate a tool error",
+  "market.dev.liveTitle": "Live hook debugging",
+  "market.dev.liveHelp":
+    "Explicitly attach to the current conversation in this window, then return to it and start work normally. Observes existing configured hooks or market guards only; select events to pause at their execution boundary. Does not grant extra permissions.",
+  "market.dev.liveScope": "Open a conversation in this project, then return to developer mode.",
+  "market.dev.liveOwner": "Another window is already debugging this conversation.",
+  "market.dev.liveAttach": "Attach to current conversation",
+  "market.dev.liveUpdate": "Update breakpoints",
+  "market.dev.liveDetach": "Detach and clear trace",
+  "market.dev.liveClear": "Clear completed traces",
+  "market.dev.liveAttached": "Attached to current conversation · this window only",
+  "market.dev.liveSafety":
+    "Breakpoints wait at most 30 seconds. Timeout, stop, detach, switching conversations or revocation cancel the affected run. Continue only resumes its original authorized hook; it does not approve a tool call.",
+  "market.dev.liveWaiting": "Run paused",
+  "market.dev.liveRemaining": "{n} seconds remaining",
+  "market.dev.liveContinue": "Continue authorized execution",
+  "market.dev.liveStop": "Stop this run",
+  "market.dev.liveTrace": "Live trace",
+  "market.dev.liveEmpty":
+    "No hook records yet. With no selected breakpoints, trace only without pausing.",
+  "market.dev.liveMarket": "Signed market guard",
+  "market.dev.liveConfigured": "Configured hook",
+  "market.dev.liveWait": "Breakpoint wait",
+  "market.dev.liveInput": "Input structure (no raw content)",
+  "market.dev.liveOutput": "Output structure (no raw content)",
+  "market.dev.liveReplay": "Replay sanitized record",
+  "market.dev.liveReplayOnly": "Record replay only; neither hook nor tool runs again.",
+  "market.dev.status.waiting": "Waiting at breakpoint",
+  "market.dev.status.running": "Running",
+  "market.dev.status.passed": "Passed",
+  "market.dev.status.refused": "Refused",
+  "market.dev.status.failed": "Failed",
+  "market.dev.status.cancelled": "Cancelled",
+  "market.dev.status.timeout": "Breakpoint timed out",
+  "market.dev.status.replayed": "Replayed",
+  "market.dev.workbenchHelp":
+    "Developer mode is off by default. Submission packages enter only an isolated workbench; observing the live hook chain requires attaching separately to the current conversation. Neither widens permissions.",
+  "market.dev.liveNoUndo":
+    "Stopping or timing out does not undo tool effects that already occurred.",
 };

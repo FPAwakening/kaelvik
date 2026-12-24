@@ -970,7 +970,7 @@ impl Session {
             },
             Some(terminal),
             kind,
-            "\r\n",
+            "\r",
         )
     }
 
@@ -1206,6 +1206,32 @@ impl Session {
                         "{reason}; the command was interrupted (exit code {code}) and the session is still running\n{output}"
                     ),
                 };
+            }
+        }
+        // Ctrl+C in a Windows console can discard queued input, including
+        // the original sentinel, even though the interpreter has survived.
+        // A fresh marker must be acknowledged before the session can be reused.
+        #[cfg(windows)]
+        if self.terminal.is_some() && self.alive() {
+            let mut entropy = [0u8; 12];
+            if getrandom::fill(&mut entropy).is_ok() {
+                let random: String = entropy.iter().map(|byte| format!("{byte:02x}")).collect();
+                let recovery = format!("__KV_{random}_");
+                let probe = sentinel(self.kind, &recovery);
+                let recovery_mark = self.total();
+                if self.type_text(&format!("{probe}{}", self.enter)).is_ok() {
+                    let grace = Instant::now() + Duration::from_secs(3);
+                    if let Wait::Found(_, _) =
+                        self.wait_marker(recovery_mark, &recovery, grace, None)
+                    {
+                        let output = self.output_between(mark, recovery_mark);
+                        return ExecEnd::Interrupted {
+                            output: format!(
+                                "{reason}; the command was interrupted (exit code unavailable) and the session is still running\n{output}"
+                            ),
+                        };
+                    }
+                }
             }
         }
         self.stop();
@@ -2480,7 +2506,7 @@ pub(crate) mod tests {
                 },
                 Some(terminal),
                 ShellKind::Cmd,
-                "\r\n",
+                "\r",
             )
             .unwrap(),
         );
@@ -2495,7 +2521,8 @@ pub(crate) mod tests {
         };
         assert!(
             foreground_started(&marker),
-            "the foreground command never started"
+            "the foreground command never started: {}",
+            session.recent(2048)
         );
         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         let end = worker.join().unwrap();
@@ -2515,6 +2542,139 @@ pub(crate) mod tests {
                 assert!(output.contains("still-here"), "{output}");
             }
             end => panic!("the session did not survive the interrupt: {end:?}"),
+        }
+    }
+
+    /// A foreground program can consume the already queued completion line.
+    /// The session must prove that the interpreter is ready again using
+    /// another marker, not infer readiness from a live process alone.
+    #[cfg(windows)]
+    #[test]
+    fn a_conpty_session_recovers_when_the_foreground_consumes_the_sentinel() {
+        if !desktop_terminal_behavior() {
+            eprintln!("skipping: interactive terminal behaviour does not hold on this host");
+            return;
+        }
+        let dir = TempDir::new("conpty-recovery");
+        let (terminal, child) = pty::open(
+            dir.path(),
+            ShellKind::Cmd,
+            &Session::session_environment(None),
+        )
+        .unwrap();
+        let session = std::sync::Arc::new(
+            Session::assemble(
+                Started {
+                    process: WindowsProcess::Pty(child),
+                },
+                Some(terminal),
+                ShellKind::Cmd,
+                "\r",
+            )
+            .unwrap(),
+        );
+        assert!(session.probe());
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ExecEnd::Ran { code: 0, .. } =
+            session.exec("set KV_PRESERVED=apple", Duration::from_secs(10), &cancel)
+        else {
+            panic!("could not set session state");
+        };
+        let worker = {
+            let session = session.clone();
+            let cancel = cancel.clone();
+            std::thread::spawn(move || {
+                session.exec(
+                    r#"powershell.exe -NoProfile -Command "do { $line = [Console]::ReadLine() } until ($line -match '^echo __KV_'); Set-Content -Path started.txt -Value ready; Start-Sleep -Seconds 30; Set-Content -Path completed.txt -Value completed""#,
+                    Duration::from_secs(60),
+                    &cancel,
+                )
+            })
+        };
+        assert!(
+            foreground_started(&dir.path().join("started.txt")),
+            "the foreground did not consume the completion line: {}",
+            session.recent(2048)
+        );
+        cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        let ExecEnd::Interrupted { output } = worker.join().unwrap() else {
+            panic!("the session did not recover the discarded marker");
+        };
+        assert!(output.contains("exit code unavailable"), "{output}");
+        assert!(!dir.path().join("completed.txt").exists());
+        assert!(session.alive());
+        cancel.store(false, std::sync::atomic::Ordering::Relaxed);
+        let ExecEnd::Ran { code, output } = session.exec(
+            "echo preserved %KV_PRESERVED% & ver >nul",
+            Duration::from_secs(10),
+            &cancel,
+        ) else {
+            panic!("the recovered session did not answer");
+        };
+        assert_eq!(code, 0);
+        assert!(output.contains("preserved apple"), "{output}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_conpty_session_keeps_interactive_input_and_powershell_state() {
+        if !desktop_terminal_behavior() {
+            eprintln!("skipping: interactive terminal behaviour does not hold on this host");
+            return;
+        }
+        let pwsh_available = std::process::Command::new("where.exe")
+            .arg("pwsh.exe")
+            .output()
+            .is_ok_and(|output| output.status.success());
+        let kinds = if pwsh_available {
+            vec![ShellKind::Cmd, ShellKind::Pwsh]
+        } else {
+            eprintln!("skipping optional PowerShell 7 console: pwsh.exe not installed");
+            vec![ShellKind::Cmd]
+        };
+        for kind in kinds {
+            let dir = TempDir::new("conpty-interactive");
+            let (terminal, child) =
+                pty::open(dir.path(), kind, &Session::session_environment(None)).unwrap();
+            let session = Session::assemble(
+                Started {
+                    process: WindowsProcess::Pty(child),
+                },
+                Some(terminal),
+                kind,
+                "\r",
+            )
+            .unwrap();
+            assert!(
+                session.probe(),
+                "{}: {}",
+                kind.session_label(),
+                session.recent(2048)
+            );
+            let (question, check) = match kind {
+                ShellKind::Pwsh => ("$KV_ANS = Read-Host 'pick-value'\r", "echo \"got $KV_ANS\""),
+                _ => ("set /p KV_ANS=pick-value: \r", "echo got %KV_ANS%"),
+            };
+            session.type_text(question).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !session.recent(2048).contains("pick-value") && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            assert!(session.recent(2048).contains("pick-value"));
+            session.type_text("apple\r").unwrap();
+            let ExecEnd::Ran { code, output } = session.exec(
+                check,
+                Duration::from_secs(10),
+                &std::sync::atomic::AtomicBool::new(false),
+            ) else {
+                panic!("{}: {}", kind.session_label(), session.recent(2048));
+            };
+            assert_eq!(code, 0);
+            assert!(
+                output.contains("got apple"),
+                "{}: {output}",
+                kind.session_label()
+            );
         }
     }
 

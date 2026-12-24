@@ -601,7 +601,7 @@ impl Server {
                     &Value::Null,
                     -32700,
                     &format!("parse error: {error}"),
-                ))
+                ));
             }
         };
         let id = request.get("id").cloned().unwrap_or(Value::Null);
@@ -614,6 +614,37 @@ impl Server {
             commands.request = None;
         }
         response
+    }
+
+    fn memory_veto(&mut self, params: &Value) -> Result<Value, CoreError> {
+        let fields = params
+            .as_object()
+            .ok_or_else(|| CoreError::InvalidArgs("expected a memory veto".into()))?;
+        let rule = match fields.get("rule") {
+            None if fields.is_empty() => "",
+            Some(Value::String(rule)) if fields.len() == 1 && !rule.is_empty() => rule,
+            _ => return Err(CoreError::InvalidArgs("invalid memory veto".into())),
+        };
+        if !rule.is_empty()
+            && (rule.len() > 48
+                || !rule.as_bytes()[0].is_ascii_lowercase()
+                || !rule.bytes().all(|b| {
+                    b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_')
+                }))
+        {
+            return Err(CoreError::InvalidArgs("invalid memory rule id".into()));
+        }
+        self.audit.record(
+            "memory_guard",
+            rule,
+            "denied",
+            if rule.is_empty() {
+                "rules unavailable"
+            } else {
+                "matching rule"
+            },
+        );
+        Ok(json!({}))
     }
 
     fn dispatch(&mut self, request: &Value, id: &Value) -> Option<String> {
@@ -962,6 +993,7 @@ impl Server {
                     }
                 }
             }
+            Some("memory.veto") => self.memory_veto(&params),
             Some("network.record") => {
                 let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or_default();
                 self.audit
@@ -1022,6 +1054,29 @@ impl Server {
                 // it reports them so they are on the same record as everything else.
                 let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or_default();
                 let decision = text("decision");
+                let context_event = text("target").starts_with("kaelvik.horon-context@")
+                    && matches!(
+                        (decision, text("detail")),
+                        (
+                            "diagnosed",
+                            "horon-context:PreToolUse" | "horon-context:Stop"
+                        ) | (
+                            "referenced" | "discarded",
+                            "horon-context:SessionStart"
+                                | "horon-context:UserPromptSubmit"
+                                | "horon-context:PostToolUse"
+                                | "horon-context:PostToolUseFailure"
+                                | "horon-context:PreToolUse"
+                                | "horon-context:ConceptRead",
+                        ) | (
+                            "syncAuthorized"
+                                | "syncUpdated"
+                                | "syncStopped"
+                                | "syncDenied"
+                                | "syncRefused",
+                            "horon-context:Context" | "horon-context:Rules",
+                        )
+                    );
                 if [
                     "installed",
                     "updated",
@@ -1031,6 +1086,7 @@ impl Server {
                     "rejected",
                 ]
                 .contains(&decision)
+                    || context_event
                 {
                     let target: String = text("target").chars().take(200).collect();
                     let detail: String = text("detail").chars().take(400).collect();
@@ -1148,7 +1204,7 @@ impl Server {
                     id,
                     -32601,
                     &format!("unknown method \"{other}\""),
-                ))
+                ));
             }
             None => return Some(protocol_failure(id, -32600, "request has no method")),
         };

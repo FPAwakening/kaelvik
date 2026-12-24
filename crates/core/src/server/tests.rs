@@ -681,6 +681,44 @@ fn a_conversation_export_goes_on_the_record() {
     assert!(records[0]["detail"].as_str().unwrap().ends_with("talk.md"));
 }
 
+#[test]
+fn horon_context_audit_accepts_only_known_event_metadata() {
+    let (dir, mut server) = server();
+    for (decision, detail) in [
+        ("referenced", "horon-context:SessionStart"),
+        ("diagnosed", "horon-context:PreToolUse"),
+        ("discarded", "horon-context:PostToolUse"),
+        ("diagnosed", "horon-context:Stop"),
+        ("referenced", "horon-context:ConceptRead"),
+        ("referenced", "horon-context:PreToolUse"),
+        ("syncAuthorized", "horon-context:Context"),
+        ("syncDenied", "horon-context:Rules"),
+        ("syncStopped", "horon-context:Rules"),
+    ] {
+        assert_eq!(
+            call(
+                &mut server,
+                "extension.record",
+                json!({
+                    "target":"kaelvik.horon-context@1.0.0","decision":decision,"detail":detail
+                })
+            ),
+            json!({})
+        );
+    }
+    let refused = call(
+        &mut server,
+        "extension.record",
+        json!({
+            "target":"kaelvik.horon-context@1.0.0","decision":"referenced","detail":"arbitrary text"
+        }),
+    );
+    assert!(refused.is_null());
+    let log = std::fs::read_to_string(dir.path().join("audit.jsonl")).unwrap();
+    assert_eq!(log.lines().count(), 9);
+    assert!(!log.contains("arbitrary text"));
+}
+
 fn tag_of(result: &Value) -> String {
     let text = result["content"].as_str().unwrap();
     text[text.find('#').unwrap() + 1..text.find(']').unwrap()].to_owned()
@@ -2966,6 +3004,34 @@ fn the_host_can_ask_whether_a_destination_is_allowed_and_refusals_are_recorded()
         log.contains("https://github.com/x") && log.contains("\"detail\":\"200\""),
         "{log}"
     );
+}
+
+#[test]
+fn memory_veto_audits_a_refusal_without_tool_arguments() {
+    let (_project, outside, mut server) = watched();
+    assert_eq!(
+        call(&mut server, "memory.veto", json!({"rule":"r-one"})),
+        json!({})
+    );
+    assert_eq!(call(&mut server, "memory.veto", json!({})), json!({}));
+    assert!(call(&mut server, "memory.veto", json!({"rule":"private value"})).is_null());
+    assert!(call(
+        &mut server,
+        "memory.veto",
+        json!({"rule":"r-two","detail":"private value"})
+    )
+    .is_null());
+    let log = std::fs::read_to_string(outside.path().join("audit.jsonl")).unwrap();
+    let rows: Vec<Value> = log
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|row| row["tool"] == "memory_guard")
+        .collect();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|row| row["decision"] == "denied"));
+    assert_eq!(rows[0]["target"], "r-one");
+    assert_eq!(rows[1]["detail"], "rules unavailable");
+    assert!(!log.contains("private value"));
 }
 
 #[test]

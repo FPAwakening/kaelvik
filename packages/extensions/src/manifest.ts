@@ -1,15 +1,19 @@
-import { type ExtensionType, parseProcedures } from "@kaelvik/protocol";
+import type { ExtensionType } from "@kaelvik/protocol";
 import { type JsonSchema, validate } from "./json-schema.js";
 import type { LocalText } from "./local.js";
 import {
   HERO_CARD_SCHEMA,
+  HOOK_SCHEMA,
   INDEX_SCHEMA,
+  INTEGRATION_ADAPTERS,
+  integrationAdapter,
   MANIFEST_SCHEMA,
   MAX_PACKAGE_BYTES,
   MCP_SCHEMA,
   PERMISSIONS_BY_TYPE,
   type Permission,
   SOP_SCHEMA,
+  SUBAGENT_SCHEMA,
   THEME_SCHEMA,
 } from "./schema.js";
 import { releaseBase, satisfies } from "./semver.js";
@@ -95,8 +99,11 @@ const unsignedSchema: JsonSchema = {
   ),
 };
 
-export function validateUnsignedManifest(value: unknown): Checked<UnsignedManifest> {
-  return checkManifest<UnsignedManifest>(value, unsignedSchema);
+export function validateUnsignedManifest(
+  value: unknown,
+  appVersion?: string,
+): Checked<UnsignedManifest> {
+  return checkManifest<UnsignedManifest>(value, unsignedSchema, appVersion);
 }
 
 /** Checks a manifest against the published schema and the rules a schema cannot say. */
@@ -124,13 +131,15 @@ function checkManifest<T extends UnsignedManifest>(
       errors.push(et("ext.schema.permission", { type: manifest.type, permission }));
     }
   }
-  if (
-    manifest.type === "integration" &&
-    (manifest.id !== "kaelvik.magpie" || !manifest.permissions.includes("integration.magpie"))
-  )
-    errors.push(
-      et("ext.schema.permission", { type: manifest.type, permission: "integration.magpie" }),
-    );
+  if (manifest.type === "integration") {
+    const expected = integrationAdapter(manifest.id);
+    if (
+      !expected ||
+      manifest.permissions.length !== 1 ||
+      manifest.permissions[0] !== expected.permission
+    )
+      errors.push(et("ext.schema.integration"));
+  }
   const paths = new Set<string>();
   let total = 0;
   for (const file of manifest.files) {
@@ -211,11 +220,18 @@ const ENTRY_SCHEMAS: Partial<Record<ExtensionType, JsonSchema>> = {
   integration: {
     type: "object",
     required: ["adapter"],
-    properties: { adapter: { type: "string", enum: ["magpie"] } },
+    properties: {
+      adapter: {
+        type: "string",
+        enum: Object.values(INTEGRATION_ADAPTERS).map(({ adapter }) => adapter),
+      },
+    },
     additionalProperties: false,
   },
   mcp: MCP_SCHEMA,
   sop: SOP_SCHEMA,
+  hook: HOOK_SCHEMA,
+  subagent: SUBAGENT_SCHEMA,
 };
 
 /** Checks the content of a package's entry file for its type. `files` are the paths the package has. */
@@ -223,6 +239,7 @@ export function validateEntry(
   type: ExtensionType,
   text: string,
   files: ReadonlySet<string>,
+  id?: string,
 ): Checked<unknown> {
   if (type === "skill") {
     return text.trim() === ""
@@ -238,6 +255,11 @@ export function validateEntry(
   const schema = ENTRY_SCHEMAS[type] as JsonSchema;
   const errors = validate(schema, value);
   if (errors.length > 0) return { ok: false, errors };
+  if (
+    type === "integration" &&
+    (id === undefined || integrationAdapter(id)?.adapter !== (value as { adapter: string }).adapter)
+  )
+    errors.push(et("ext.schema.integration"));
   if (type === "hero-card") {
     const card = value as HeroCardContent;
     const ids = new Set<string>();
@@ -258,10 +280,6 @@ export function validateEntry(
         if (problem !== undefined) errors.push(`${group}.${token}: ${problem}`);
       }
     }
-  }
-  if (type === "sop") {
-    const parsed = parseProcedures((value as { procedures: unknown }).procedures);
-    if (typeof parsed === "string") errors.push(parsed);
   }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value };
 }

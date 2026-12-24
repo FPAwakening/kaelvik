@@ -73,6 +73,9 @@ export function subagentTool(agents: readonly AgentSpec[]): ToolDefinition {
 }
 
 export interface SubagentOptions {
+  /** Checks a named specialist's current permission, including during its own run. */
+  authorizeSpecialist?: (spec: AgentSpec) => Promise<boolean>;
+  onSpecialistStart?: (spec: AgentSpec) => Promise<void>;
   budget?: () => Promise<string | undefined>;
   /** The model the subagent runs on, and the name to show for it. */
   model: () => { client: ModelClient; name: string };
@@ -89,7 +92,7 @@ export interface SubagentOptions {
    */
   limits?: HostLimits;
   /** Runs when the subagent's work ends, with its task and what it came back with. */
-  onStop?: (detail: { task: string; result: string; isError: boolean }) => void;
+  onStop?: (detail: { task: string; result: string; isError: boolean }) => void | Promise<void>;
 }
 
 /**
@@ -105,13 +108,17 @@ export async function work(
   signal: AbortSignal,
   options: SubagentOptions,
   /** Checks the subagent's own work when it says it is done; failures go back to it, within the verifier's rounds. */
-  extra: { verify?: Verifier } = {},
+  extra: { verify?: Verifier; authorize?: () => Promise<boolean> } = {},
 ): Promise<ToolOutcome> {
   const narrowed: ToolGateway = {
     async list() {
+      if (extra.authorize && !(await extra.authorize())) return [];
       return (await gateway.list()).filter((tool) => names.includes(tool.name));
     },
     async invoke(inner, innerSignal) {
+      if (extra.authorize && !(await extra.authorize())) {
+        return { content: "This specialist is no longer available.", isError: true };
+      }
       if (!names.includes(inner.name)) {
         return { content: `${inner.name} is not available to a subagent.`, isError: true };
       }
@@ -123,6 +130,17 @@ export async function work(
   // host-tool permissions hold inside it too.
   const scoped = options.limits === undefined ? narrowed : limited(narrowed, options.limits);
   const { client, name } = options.model();
+  const activeClient: ModelClient = extra.authorize
+    ? {
+        ...(client.vision === undefined ? {} : { vision: client.vision }),
+        ...(client.name === undefined ? {} : { name: client.name }),
+        async *stream(request, signal) {
+          if (!(await extra.authorize?.()))
+            throw new Error("This specialist is no longer available.");
+          yield* client.stream(request, signal);
+        },
+      }
+    : client;
   const system = `${systemPrompt({
     platform: options.platform,
     tools: (await scoped.list()).map((tool) => tool.name),
@@ -133,7 +151,7 @@ export async function work(
   let failure: string | undefined;
   let verification: VerifyReport | undefined;
   for await (const event of runAgent({
-    model: client,
+    model: activeClient,
     tools: scoped,
     system,
     messages: [{ role: "user", content: task }],
@@ -193,7 +211,7 @@ export async function work(
   } as unknown as JsonObject;
   if (answer.trim() === "") {
     const empty = `The subagent returned nothing: ${failure ?? "no answer"}.`;
-    options.onStop?.({ task, result: empty, isError: true });
+    await options.onStop?.({ task, result: empty, isError: true });
     return {
       content: empty,
       isError: true,
@@ -202,7 +220,7 @@ export async function work(
   }
   const content =
     failure === undefined ? answer : `${answer}\n\n[The subagent did not finish: ${failure}]`;
-  options.onStop?.({ task, result: content, isError: false });
+  await options.onStop?.({ task, result: content, isError: false });
   return {
     content,
     isError: false,
@@ -280,7 +298,23 @@ export function withSubagent(
             ? everything.filter((name) => name !== EXPLORE_TOOL.name && name !== "subagent")
             : allowed.filter((name) => everything.includes(name));
         const role = `${spec.body}\n\n${SUBAGENT_SUFFIX}`.trim();
-        return work(within(), names, role, task, call, signal, options);
+        const authorize = options.authorizeSpecialist
+          ? () => options.authorizeSpecialist?.(spec) ?? Promise.resolve(false)
+          : undefined;
+        if (authorize && !(await authorize())) {
+          return { content: "This specialist is no longer available.", isError: true };
+        }
+        await options.onSpecialistStart?.(spec);
+        return work(
+          within(),
+          names,
+          role,
+          task,
+          call,
+          signal,
+          options,
+          authorize === undefined ? {} : { authorize },
+        );
       }
       return gateway.invoke(call, signal);
     },

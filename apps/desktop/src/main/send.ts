@@ -25,6 +25,7 @@ import {
   loadSkills,
   type McpClient,
   MEMORY_FILE,
+  memoryGate,
   runEventHooks,
   runsApart,
   type SubagentOptions,
@@ -68,9 +69,17 @@ import type { Account } from "./account.js";
 import { browserFor } from "./agent-browser.js";
 import { budgetGate } from "./budget.js";
 import { type Conversation, emit, ownerOf, type Queued, runForProject } from "./context.js";
+import { hookDebug } from "./hook-debug.js";
+import { enforceHoronRules, hasHoronGuard } from "./horon-sync-host.js";
 import { t } from "./i18n.js";
 import type { LinkedDirs } from "./linked.js";
 import type { Market } from "./market.js";
+import {
+  marketGuard,
+  marketMcpFilter,
+  marketSpecialists,
+  validMarketProcedure,
+} from "./market-runtime.js";
 import { hasMeetingPlan, type MeetingTurn, runMeetingChild } from "./meeting-turn.js";
 import { readMentions, refusedNotice } from "./mentions.js";
 import type { PolicySync } from "./policy-sync.js";
@@ -194,7 +203,7 @@ export interface SendDeps {
     c: Conversation,
     wrap?: (gateway: ToolGateway, root: string) => ToolGateway,
   ) => DelegateHost;
-  permittedClients: (project: string) => McpClient[];
+  permittedClients: (project: string, start?: boolean) => McpClient[];
   askUser: (
     c: Conversation,
     request: ApprovalRequest,
@@ -332,6 +341,11 @@ export function createSend(
     };
     const child = meeting?.mode === "read" || meeting?.mode === "write" ? meeting.mode : undefined;
     const market = deps.market();
+    if (c.runtimeChanging) throw new Error(t("main.market.runtimeBusy"));
+    if (c.marketProcedure && !(await validMarketProcedure(market, c, deps.policy()))) {
+      await applyFlow(c);
+      throw new Error(t("main.market.runtimeRevoked"));
+    }
     if (settings.magpie) await market.magpie?.reconcile();
     // Read once: the snapshot stands for the whole run.
     const policy = deps.policy();
@@ -358,8 +372,20 @@ export function createSend(
         tell(c, { type: "masked", ...spansForNotice(spans) }),
     };
     const spend = new RunSpend();
-    const guarded = (inner: ModelClient, rates: (ModelPrices & { name: string }) | undefined) =>
-      spend.track(guardModel(inner, guard), rates);
+    const guarded = (inner: ModelClient, rates: (ModelPrices & { name: string }) | undefined) => {
+      const client = spend.track(guardModel(inner, guard), rates);
+      if (!c.marketProcedure) return client;
+      return {
+        ...(client.vision === undefined ? {} : { vision: client.vision }),
+        ...(client.name === undefined ? {} : { name: client.name }),
+        async *stream(request: Parameters<ModelClient["stream"]>[0], signal: AbortSignal) {
+          if (!(await validMarketProcedure(market, c, deps.policy()))) {
+            throw new Error(t("main.market.runtimeRevoked"));
+          }
+          yield* client.stream(request, signal);
+        },
+      };
+    };
     // Anything the person sends carries on: a paused conversation is resumed.
     c.paused = false;
     if (c.missing > 0 && !(await completeHistory(c))) {
@@ -428,77 +454,109 @@ export function createSend(
       });
       return;
     }
-    // Hooks are the person's own commands; under an organization's signed policy they are off, like MCP.
-    const hookOptions = {
-      hooks: policy.signed ? (policy.hooks ?? []) : await loadHooks(app.getPath("userData")),
-      cwd: c.root,
-      sessionId: c.id,
-      record: (what: string, detail: string) =>
-        void c.core.recordFetch(what, detail).catch(() => undefined),
-    };
     // Running from here on: the hooks below await, and while they do a second
     // message must queue behind this run and the stop control must exist.
     const controller = new AbortController();
     c.running = controller;
     const steering = new Steering();
     c.steering = steering;
-    // A session starts once per conversation, before its first run; what its
-    // hooks print joins the first message as context.
-    if (!hookSessions.has(c)) {
-      hookSessions.add(c);
-      const outcomes = await runEventHooks("session_start", {}, hookOptions);
-      const context = outcomes
-        .filter((outcome) => outcome.code === 0 && outcome.stdout !== "")
-        .map((outcome) => outcome.stdout);
-      if (context.length > 0) {
-        text = `${text}
-
-<session-context>
-${context.join("\n\n")}
-</session-context>`;
-      }
-    }
-    // A prompt hook may refuse the submission outright; what the rest print
-    // joins it as context, marked off from what the person typed.
-    {
-      const outcomes = await runEventHooks("prompt", { prompt: text }, hookOptions);
-      const refusal = outcomes.find((outcome) => outcome.code !== 0);
-      if (refusal !== undefined) {
-        c.running = undefined;
-        c.steering = undefined;
-        tell(c, {
-          type: "run_end",
-          reason: "error",
-          messages: c.history,
-          usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 },
-          error: t("main.hooks.refused", {
-            reason: refusal.stderr || refusal.hook.command,
-          }),
-        });
-        return;
-      }
-      const context = outcomes
-        .filter((outcome) => outcome.code === 0 && outcome.stdout !== "")
-        .map((outcome) => outcome.stdout);
-      if (context.length > 0) {
-        text = `${text}
-
-<hook-context>
-${context.join("\n\n")}
-</hook-context>`;
-      }
-    }
     /** How the run ended, when it ended: the queue only flushes on a real finish or a steer. */
     let endReason: string | undefined;
     /** What a stop hook asked the run to go back and finish, if anything. */
     let hookFollowUp: string | undefined;
+    let ending: Extract<SessionEvent, { type: "run_end" }> | undefined;
     const meter = new RunMeter();
     let stopTracking: (() => void) | undefined;
-    // From here on the conversation counts as running, so everything below must end in the `finally`.
+    const debug = hookDebug.begin(
+      { project: c.project, sessionId: c.id },
+      async () => {
+        const current = deps.policy();
+        if (account.state.available || current.signed || current.managed || current.degraded)
+          return false;
+        const rules = await market.state();
+        return !rules.disabled && !rules.managed && rules.types === undefined;
+      },
+      () => controller.abort(),
+    );
+    // From here on the conversation counts as running, including prompt and stop hooks.
     try {
       c.base = c.history.length;
-      // If the window leaves and comes back, this is where it starts catching up from.
       c.replay = [started];
+      const ruleRoots = () => [c.project, ...c.core.workspaceRoots, ...linkedDirs.of(c.project)];
+      const horonGuard = (tool: string) => enforceHoronRules(c, { name: tool }, deps.policy);
+      const hookOptions = {
+        debug,
+        marketGuard: marketGuard(market, c, deps.policy, debug, horonGuard),
+        marketGuardRecheck: marketGuard(market, c, deps.policy, undefined, horonGuard),
+        recheckGuard: async (name: string) => (hasHoronGuard(c) ? horonGuard(name) : undefined),
+        beforeInvoke: async (name: string) =>
+          (await c.core.list()).some((tool) => tool.name === name) ||
+          (await c.core.hostTools([name], true)).includes(name),
+        recordMemoryVeto: (id: string | undefined) => c.core.recordMemoryVeto(id),
+        memoryGuard: memoryGate(app.getPath("userData"), ruleRoots, c.redactor),
+        hooks: policy.signed ? (policy.hooks ?? []) : await loadHooks(app.getPath("userData")),
+        cwd: c.root,
+        sessionId: c.id,
+        record: (what: string, detail: string) =>
+          void c.core.recordFetch(what, detail).catch(() => undefined),
+      };
+      const preCancelled = () => {
+        if (!controller.signal.aborted) return false;
+        tell(c, { type: "run_end", reason: "aborted", messages: c.history, usage: emptyUsage() });
+        return true;
+      };
+      // A session starts once per conversation, before its first run; what its
+      // hooks print joins the first message as context.
+      if (!hookSessions.has(c)) {
+        const outcomes = await runEventHooks("session_start", {}, hookOptions, controller.signal);
+        if (preCancelled()) return;
+        hookSessions.add(c);
+        const context = outcomes
+          .filter((outcome) => outcome.code === 0 && outcome.stdout !== "")
+          .map((outcome) => outcome.stdout);
+        if (context.length > 0) {
+          text = `${text}
+
+<session-context>
+${context.join("\n\n")}
+</session-context>`;
+        }
+      }
+      // A prompt hook may refuse the submission outright; what the rest print
+      // joins it as context, marked off from what the person typed.
+      {
+        const outcomes = await runEventHooks(
+          "prompt",
+          { prompt: text },
+          hookOptions,
+          controller.signal,
+        );
+        if (preCancelled()) return;
+        const refusal = outcomes.find((outcome) => outcome.code !== 0);
+        if (refusal !== undefined) {
+          tell(c, {
+            type: "run_end",
+            reason: "error",
+            messages: c.history,
+            usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 },
+            error: t("main.hooks.refused", {
+              reason: refusal.stderr || refusal.hook.command,
+            }),
+          });
+          return;
+        }
+        const context = outcomes
+          .filter((outcome) => outcome.code === 0 && outcome.stdout !== "")
+          .map((outcome) => outcome.stdout);
+        if (context.length > 0) {
+          text = `${text}
+
+<hook-context>
+${context.join("\n\n")}
+</hook-context>`;
+        }
+      }
+      if (preCancelled()) return;
       c.title ||= text.replace(/\s+/g, " ").slice(0, 40);
       emit({ type: "sessions" });
       await c.boot;
@@ -611,7 +669,12 @@ ${context.join("\n\n")}
           // A message steered in mid-run is a submission like any other: the
           // prompt hooks see it, and what they print joins it as context. One
           // they refuse goes back to the queue, where its own turn says why.
-          const outcomes = await runEventHooks("prompt", { prompt: item.text }, hookOptions);
+          const outcomes = await runEventHooks(
+            "prompt",
+            { prompt: item.text },
+            hookOptions,
+            controller.signal,
+          );
           const refusal = outcomes.find((outcome) => outcome.code !== 0);
           if (refusal !== undefined) {
             delete item.steer;
@@ -686,6 +749,8 @@ ${context.join("\n\n")}
       }
       skills.sort((a, b) => a.name.localeCompare(b.name));
       const agents = await loadAgents(extensionDirs("agents", c.project));
+      const marketAgentOptions = await marketSpecialists(market, c, deps.policy, agents);
+      const initialMcp = await market.runtimeSelection(c.project, c.id, "mcp");
       const browser = browserFor(c, settings.browserPersist);
       // Made per run: it remembers the baselines as they were when the run began, so one changed
       // behind its back during the run fails its check. Accepting a new baseline is always asked.
@@ -721,6 +786,7 @@ ${context.join("\n\n")}
       const withVisualChecks = (inner: ToolGateway): ToolGateway =>
         visual === undefined ? inner : withVisual(inner, visual, browser);
       const subagentOptions: SubagentOptions = {
+        ...marketAgentOptions,
         ...(child && budget ? { budget } : {}),
         // Investigations go to the model given that job; under the organization's gateway there is only the one.
         model: () => {
@@ -737,11 +803,12 @@ ${context.join("\n\n")}
         // A subagent's own calls face the same step permissions and mark the
         // same untrusted-content window: what it reads outside flows back here.
         limits: core,
-        onStop: ({ task, result, isError }) => {
-          void runEventHooks(
+        onStop: async ({ task, result, isError }) => {
+          await runEventHooks(
             "subagent_stop",
             { task: task.slice(0, 2000), result: result.slice(0, 20_000), isError },
             hookOptions,
+            controller.signal,
           ).catch(() => undefined);
         },
       };
@@ -762,7 +829,7 @@ ${context.join("\n\n")}
                       withLayeredConventions(gateway, root, undefined, conventionLayers),
                       c.redactor,
                     ),
-                    { ...hookOptions, cwd: root },
+                    { ...hookOptions, cwd: root, beforeInvoke: async () => true },
                   ),
                 ),
                 manualReview: child === "write",
@@ -833,7 +900,12 @@ ${context.join("\n\n")}
       assembled = withVisualChecks(assembled);
       assembled = withMcp(assembled, {
         // Personal servers are off under a signed policy; the policy's own servers are offered instead.
-        clients: () => permittedClients(c.project),
+        clients: async () =>
+          permittedClients(
+            c.project,
+            initialMcp === null && (await market.runtimeSelection(c.project, c.id, "mcp")) === null,
+          ),
+        filter: () => marketMcpFilter(market, c, deps.policy(), initialMcp),
         approve: async (request, signal) =>
           await askUser(
             c,
@@ -853,7 +925,10 @@ ${context.join("\n\n")}
       // A read-only subagent's own calls run over the hooked chain, so the
       // person's before_tool hooks see them the way they see the conversation's.
       assembled = withSubagent(assembled, subagentOptions, agents, (inner) =>
-        withHooks(inner, hookOptions),
+        withHooks(inner, {
+          ...hookOptions,
+          memoryGuard: memoryGate(app.getPath("userData"), ruleRoots),
+        }),
       );
       // File-tool arguments quoting a masked span get the original put back
       // here — before any host tool or the core sees them.
@@ -929,7 +1004,21 @@ ${context.join("\n\n")}
               : { summaryModel: guarded(summary, settings.profile("summary")) }),
             fallbacks,
             ...(session.checkpoint === undefined ? {} : { checkpoint: session.checkpoint }),
-            ...(verify === undefined ? {} : { verify }),
+            ...(verify === undefined
+              ? {}
+              : {
+                  verify: c.marketProcedure
+                    ? {
+                        maxRounds: verify.maxRounds,
+                        async *check(request: Parameters<typeof verify.check>[0]) {
+                          if (!(await validMarketProcedure(market, c, deps.policy()))) {
+                            throw new Error(t("main.market.runtimeRevoked"));
+                          }
+                          return yield* verify.check(request);
+                        },
+                      }
+                    : verify,
+                }),
             ...(budget === undefined ? {} : { budget }),
             beforeCompaction: async (hookSignal) => {
               // Compaction can squeeze the injected layers out of what the model
@@ -983,11 +1072,11 @@ ${context.join("\n\n")}
         }
         if (event.type === "run_end") {
           const detail = spend.detail();
-          tell(c, {
+          ending = {
             ...event,
             usage: spend.usage,
             cost: detail.partial ? null : (detail.cost ?? null),
-          });
+          };
         } else {
           tell(c, event);
         }
@@ -996,9 +1085,12 @@ ${context.join("\n\n")}
       // work: its stderr goes back once, as a message of its own, so the run
       // can finish what it was made to watch. Never when the run was stopped
       // or failed on its own, and never twice in a row.
-      const stopOutcomes = await runEventHooks("stop", {}, hookOptions).catch(() => []);
+      const stopOutcomes = await runEventHooks("stop", {}, hookOptions, controller.signal).catch(
+        () => [],
+      );
       if (
         !meeting &&
+        !controller.signal.aborted &&
         endReason === "completed" &&
         !hookContinuation &&
         c.retryWrite === undefined &&
@@ -1011,7 +1103,14 @@ ${context.join("\n\n")}
 If it points out something unfinished, finish that now; if the work is done, say so and stop.]`;
         }
       }
+      if (controller.signal.aborted) {
+        endReason = "aborted";
+        hookFollowUp = undefined;
+        if (ending) ending = { ...ending, reason: "aborted" };
+      }
+      if (ending) tell(c, ending);
     } finally {
+      debug.finish();
       c.browser?.finishPaneHandoff();
       c.running = undefined;
       c.steering = undefined;
@@ -1024,6 +1123,10 @@ If it points out something unfinished, finish that now; if the work is done, say
       emit({ type: "sessions" });
     }
     if (c.pendingFlow !== undefined) {
+      if (c.marketProcedure) {
+        await market.saveRuntimeSelection(c.project, c.id, "sop", null);
+        delete c.marketProcedure;
+      }
       c.flow = c.pendingFlow;
       c.pendingFlow = undefined;
       await applyFlow(c).catch(() => undefined);

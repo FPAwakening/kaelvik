@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { useT } from "./i18n.js";
+import { MemoryRules } from "./MemoryRules.js";
 import { Tip } from "./Settings.js";
 
 export function MemorySettings({ hidden }: { hidden: boolean }) {
@@ -59,6 +60,7 @@ export function MemorySettings({ hidden }: { hidden: boolean }) {
           </div>
         </div>
       </div>
+      <MemoryRules />
     </section>
   );
 }

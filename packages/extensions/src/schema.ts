@@ -1,17 +1,32 @@
-import { EXTENSION_TYPES, type ExtensionType } from "@kaelvik/protocol";
+import { EXTENSION_TYPES, type ExtensionType, TOOL_NAMES } from "@kaelvik/protocol";
 import type { JsonSchema } from "./json-schema.js";
 import { et } from "./text.js";
 
 /** What an extension may ask for. Each type may declare only its own; none of them runs code. */
 export const PERMISSIONS = {
   "integration.magpie": "ext.perm.magpie",
+  "integration.horon-context": "ext.perm.horonContext",
   "ui.home-card": "ext.perm.uiHomeCard",
   "ui.theme": "ext.perm.uiTheme",
   "agent.skill": "ext.perm.agentSkill",
   "agent.mcp": "ext.perm.agentMcp",
   "agent.procedure": "ext.perm.agentProcedure",
+  "agent.hook": "ext.perm.agentHook",
+  "agent.subagent": "ext.perm.agentSubagent",
 } as const;
 export type Permission = keyof typeof PERMISSIONS;
+
+/** Integrations may select only an adapter already implemented by the host. */
+export const INTEGRATION_ADAPTERS = {
+  "kaelvik.magpie": { adapter: "magpie", permission: "integration.magpie" },
+  "kaelvik.horon-context": { adapter: "horon-context", permission: "integration.horon-context" },
+} as const;
+
+export function integrationAdapter(id: string) {
+  return Object.hasOwn(INTEGRATION_ADAPTERS, id)
+    ? INTEGRATION_ADAPTERS[id as keyof typeof INTEGRATION_ADAPTERS]
+    : undefined;
+}
 
 /** What a permission asks for, in the person's language. */
 export function permissionText(permission: Permission): string {
@@ -23,8 +38,10 @@ export const PERMISSIONS_BY_TYPE: Record<ExtensionType, readonly Permission[]> =
   theme: ["ui.theme"],
   skill: ["agent.skill"],
   mcp: ["agent.mcp"],
-  integration: ["integration.magpie"],
+  integration: ["integration.magpie", "integration.horon-context"],
   sop: ["agent.procedure"],
+  hook: ["agent.hook"],
+  subagent: ["agent.subagent"],
 };
 
 /** The design tokens a theme may set: CSS custom properties the stylesheet already reads. */
@@ -256,22 +273,81 @@ export const THEME_SCHEMA: JsonSchema = {
   },
 };
 
-/** Reserved: an external tool server an extension would register. Not activated yet. */
+/** A reference to a server already configured by the user or the organization. */
 export const MCP_SCHEMA: JsonSchema = {
   type: "object",
-  required: ["name", "command"],
+  required: ["serverId", "tools"],
   additionalProperties: false,
   properties: {
-    name: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{0,31}$" },
-    command: { type: "string", minLength: 1, maxLength: 1000 },
-    description: { type: "string", maxLength: 300 },
+    serverId: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])" },
+    tools: {
+      type: "array",
+      minItems: 1,
+      maxItems: 32,
+      uniqueItems: true,
+      items: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}(?![\\s\\S])" },
+    },
   },
 };
 
-/** Reserved: procedure templates in the policy's own shape. Not activated yet. */
+/** A bookmark to a procedure the core already recognizes, never a new allowance. */
 export const SOP_SCHEMA: JsonSchema = {
   type: "object",
-  required: ["procedures"],
+  required: ["procedureId"],
   additionalProperties: false,
-  properties: { procedures: { type: "array", minItems: 1, maxItems: 20 } },
+  properties: {
+    procedureId: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{0,63}(?![\\s\\S])" },
+  },
+};
+
+export const HOOK_SCHEMA: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["event", "tools", "effect", "reason"],
+  properties: {
+    event: { const: "before_tool" },
+    tools: {
+      type: "array",
+      minItems: 1,
+      maxItems: TOOL_NAMES.length,
+      uniqueItems: true,
+      items: { enum: TOOL_NAMES },
+    },
+    effect: { const: "deny" },
+    reason: {
+      type: "string",
+      minLength: 1,
+      maxLength: 300,
+      pattern: "^(?=[^\\r\\n]*[^\\s])[^\\p{Cc}]+(?![\\s\\S])",
+    },
+  },
+};
+
+export const READ_ONLY_AGENT_TOOLS = [
+  "file_read",
+  "file_list",
+  "file_search",
+  "file_find",
+  "symbol_search",
+  "repo_outline",
+  "codebase_search",
+  "kb_search",
+] as const;
+
+export const SUBAGENT_SCHEMA: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["name", "description", "instructions", "tools"],
+  properties: {
+    name: { type: "string", pattern: "^[a-z0-9][a-z0-9_-]{0,63}(?![\\s\\S])" },
+    description: { type: "string", minLength: 1, maxLength: 300, pattern: "[^\\s]" },
+    instructions: { type: "string", minLength: 1, maxLength: 20_000, pattern: "[^\\s]" },
+    tools: {
+      type: "array",
+      minItems: 1,
+      maxItems: READ_ONLY_AGENT_TOOLS.length,
+      uniqueItems: true,
+      items: { enum: READ_ONLY_AGENT_TOOLS },
+    },
+  },
 };

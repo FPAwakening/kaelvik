@@ -7,9 +7,11 @@ export {
   type Checkpoint,
   type Compaction,
   type ContextOptions,
+  type ContextReceipt,
   compact,
   elide,
   estimateTokens,
+  exceedsResultCeiling,
 } from "./context.js";
 export { ModelError, type ModelErrorDetails } from "./errors.js";
 export { type RetryPolicy, type RunOptions, runAgent, Steering } from "./loop.js";

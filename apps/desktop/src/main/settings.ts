@@ -21,6 +21,7 @@ import { sealDurable } from "./sealing.js";
 /** One way of reaching a model, as stored. The key never leaves the main process. */
 export interface ModelProfile {
   id: string;
+  transport?: typeof fetch;
   /** What the person calls it. */
   name: string;
   /** Base URL up to and including the version segment. */
@@ -45,6 +46,8 @@ export interface ModelProfile {
 
 /** An external tool server, as stored. Its environment may hold credentials. */
 export interface McpServer {
+  headers?: () => Promise<Record<string, string>>;
+  revision?: string;
   id: string;
   name: string;
   command: string;
@@ -529,6 +532,7 @@ export class SettingsStore {
   readonly #file: string;
   readonly #sealer: Sealer;
   integrated: ModelProfile[] = [];
+  agentModelOnly = false;
   get magpie() {
     return this.#settings.magpie;
   }
@@ -605,6 +609,7 @@ export class SettingsStore {
   profile(role: ModelRole): ModelProfile | undefined {
     const { models, roles } = this.#settings;
     const find = (id: string | undefined) => models.find((model) => model.id === id);
+    if (this.agentModelOnly) return this.integrated[0];
     const chosen = this.integrated.find((m) => m.id === this.magpie?.selection);
     const main = chosen ?? find(roles.main) ?? models[0] ?? this.integrated[0];
     return role === "main" ? main : (find(roles[role]) ?? main);
@@ -612,6 +617,7 @@ export class SettingsStore {
 
   /** The backups `role`'s profile gives way to, in the order they are tried. */
   backups(role: ModelRole): ModelProfile[] {
+    if (this.agentModelOnly) return [];
     const ids = this.#settings.backups?.[role] ?? [];
     const own = this.profile(role)?.id;
     return ids
@@ -752,6 +758,7 @@ export class SettingsStore {
   }
 
   get canAuto(): boolean {
+    if (this.agentModelOnly) return false;
     const quick = this.#settings.models.find((model) => model.id === this.#settings.roles.quick);
     return quick !== undefined && quick.id !== this.profile("main")?.id;
   }
@@ -770,6 +777,7 @@ export class SettingsStore {
   }
 
   byId(id: string): ModelProfile | undefined {
+    if (this.agentModelOnly) return this.integrated.find((model) => model.id === id);
     return (
       this.#settings.models.find((model) => model.id === id) ??
       this.integrated.find((model) => model.id === id)
@@ -1032,6 +1040,7 @@ export class SettingsStore {
 
   /** Makes `id` the model for `role`, as when it is picked from the composer. */
   async assign(role: ModelRole, id: string): Promise<void> {
+    if (this.agentModelOnly) return;
     if (this.byId(id) === undefined) return;
     if (role === "main" && this.magpie) {
       if (this.integrated.some((model) => model.id === id)) {

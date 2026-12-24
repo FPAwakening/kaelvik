@@ -1,6 +1,6 @@
 {
   "name": "@kaelvik/engine",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Agent conversation loop. Holds no file, process or network capability of its own.",
   "license": "AGPL-3.0-only",

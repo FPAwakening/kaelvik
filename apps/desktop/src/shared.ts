@@ -2,14 +2,16 @@ import type {
   ApprovalRequest,
   LanguageServerSettings,
   LanguageServersView,
+  MemoryRule,
+  MemoryRulesView,
   SubagentChange,
   SubagentView,
 } from "@kaelvik/agent-runtime";
 
-export type { SubagentChange, SubagentView };
+export type { MemoryRule, MemoryRulesView, SubagentChange, SubagentView };
 
 import type { AgentEvent, Message, Usage } from "@kaelvik/engine";
-import type { LocalText } from "@kaelvik/extensions";
+import type { LocalText, previewPackageSource, SubmissionSummary } from "@kaelvik/extensions";
 import type {
   ExtensionPolicy,
   ExtensionType,
@@ -214,6 +216,7 @@ export type MarketSourceReview = { token: string; changes: MarketSignerChange[] 
 
 /** What the market page needs to know about the rules in force. */
 export interface MagpieOptions {
+  agent?: boolean;
   port: number;
   models: boolean;
   skills: boolean;
@@ -222,6 +225,7 @@ export interface MagpieOptions {
   auto: boolean;
 }
 export interface MagpieView {
+  pluginFile?: string;
   options: MagpieOptions;
   connected: boolean;
   version?: string;
@@ -332,6 +336,12 @@ export interface ActiveExtensions {
 }
 
 /** The outcome of a market action: the fresh state, or a sentence saying what went wrong. */
+export type SourcePreview = Awaited<ReturnType<typeof previewPackageSource>> | { error: string };
+export type SubmissionDraft = Omit<SubmissionSummary, "schemaVersion"> & {
+  packageDigest: string;
+  channel: import("@kaelvik/extensions").SubmissionChannel;
+};
+
 export type MarketResult = { state: MarketState } | { error: string };
 
 /** How the agent is working: freely, proposing a plan first, or step by step through a fixed procedure. */
@@ -420,6 +430,11 @@ export interface PolicyInfo {
 export type Attachment =
   | { kind: "image"; name: string; mediaType: string; data: string }
   | { kind: "file"; name: string; text: string };
+
+export interface HoronPreview {
+  token: string;
+  output: import("@kaelvik/agent-runtime").HoronOutput;
+}
 
 export type SpreadsheetResult =
   | { text: string }
@@ -837,6 +852,8 @@ export interface Bridge {
   memory(): Promise<{ file: string; text: string }>;
   /** Rewrites the memory file; empty text removes it. Resolves to undefined on success, else the error. */
   saveMemory(text: string): Promise<string | undefined>;
+  memoryRules(): Promise<MemoryRulesView | string>;
+  saveMemoryRules(revision: string, rules: MemoryRule[]): Promise<MemoryRulesView | string>;
   /** Sends the model one small request. Resolves to null when it answers, or to what went wrong. */
   testModel(model: ModelInput): Promise<string | null>;
   /** Model ids the service advertises; `error` when it cannot or will not list them. */
@@ -1056,6 +1073,37 @@ export interface Bridge {
   rewind(request: { start: number; ord: number }): Promise<string | null>;
   /** The extension market: rules in force, sources and what is installed. */
   marketState(): Promise<MarketState>;
+  marketPreviewSource(): Promise<SourcePreview | undefined>;
+  marketDev(
+    action: import("./market-dev.js").MarketDevAction,
+    tool?: string | import("./market-dev.js").MarketDevFixture,
+  ): Promise<import("./market-dev.js").MarketDevState>;
+  marketDevLive(
+    action: import("./market-dev.js").DevLiveAction,
+    input?: unknown,
+  ): Promise<import("./market-dev.js").DevLiveState>;
+  marketUseRuntime(
+    id: string | null,
+    sessionId: string,
+  ): Promise<{
+    ok: boolean;
+    code?: "no-session" | "busy" | "inactive" | "unavailable";
+  }>;
+  marketRuntimeSelection(sessionId: string): Promise<{ id: string; active: boolean } | null>;
+  /** MCP reference metadata only, for the current project and verified permissions. */
+  marketMcpReferences(): Promise<
+    { name: string; serverId: string; tools: string[]; ready: boolean }[]
+  >;
+  horonPreview(sessionId: string, output: string): Promise<HoronPreview | null>;
+  horonReference(sessionId: string, token: string): Promise<Attachment | null>;
+  horonCancel(token: string): Promise<void>;
+  horonSync(
+    sessionId: string,
+    action: import("./horon-sync.js").HoronSyncAction,
+    token?: string,
+  ): Promise<import("./horon-sync.js").HoronSyncReply | null>;
+  marketSubmissionDraft(): Promise<SubmissionDraft | { error: string } | undefined>;
+  marketSubmissionSave(digest: string): Promise<{ name: string } | { error: string } | undefined>;
   magpie(
     action: "view" | "sync" | "disconnect" | "detect",
     options?: MagpieOptions,
@@ -1104,6 +1152,7 @@ export interface Bridge {
   setEffort(value: string): Promise<void>;
   /** Summarizes the older part of the shown conversation now. */
   compact(): Promise<{ ok: boolean; message: string }>;
+  inspectContext(id: string, query: string): Promise<string | null>;
   /** "plan": the agent may only read and must propose a plan; "agent": it may act. */
   /** For "sop", `procedure` names which procedure from the policy to follow. */
   setMode(mode: FlowState["mode"], procedure?: string): Promise<FlowState>;

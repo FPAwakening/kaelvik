@@ -24,6 +24,7 @@ import {
   guardModel,
   indexKeyFrom,
   indexPathFor,
+  inspectContext,
   limited,
   loadAgents,
   loadCommands,
@@ -34,6 +35,7 @@ import {
   loadSkills,
   MAX_CONVENTIONS,
   MEMORY_FILE,
+  memoryGate,
   normalizeVerifySettings,
   ReplayUploader,
   ReplayUploadRefused,
@@ -786,6 +788,8 @@ const agents = await loadAgents(agentDirs);
 // exactly as on the desktop; the core is the one that knows whether it is.
 const policyHooks = await core.policy().catch(() => undefined);
 const hookOptions = {
+  recordMemoryVeto: (id: string | undefined) => core.recordMemoryVeto(id),
+  memoryGuard: memoryGate(home, () => core.workspaceRoots),
   hooks:
     policyHooks?.signed === true
       ? (policyHooks.hooks ?? []).map((hook) => ({
@@ -1346,6 +1350,7 @@ function resetSpent(): void {
 const BUILTINS: readonly { name: string; description: MessageKey; usage?: string }[] = [
   { name: "clear", description: "cli.cmd.clear" },
   { name: "compact", description: "cli.cmd.compact" },
+  { name: "context", description: "ctxArchive.desc" },
   { name: "cost", description: "cli.cmd.cost" },
   { name: "model", description: "cli.cmd.model" },
   { name: "plan", description: "cli.cmd.plan" },
@@ -2038,10 +2043,10 @@ async function interactive(): Promise<void> {
     const parsed = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(line);
     const name = parsed?.[1]?.toLowerCase();
     const args = (parsed?.[2] ?? "").trim();
-    // A command file the project keeps under the same name wins over the built-in.
+    // Custom commands take precedence except the deliberately local context inspector.
     const builtin =
       name !== undefined &&
-      !commands.some((command) => command.name === name) &&
+      (name === "context" || !commands.some((command) => command.name === name)) &&
       BUILTINS.some((item) => item.name === name);
     if (builtin && name === "exit") break;
     if (builtin && name === "help") {
@@ -2050,14 +2055,17 @@ async function interactive(): Promise<void> {
           "\n" +
           [
             ...BUILTINS.filter(
-              (item) => !commands.some((command) => command.name === item.name),
+              (item) =>
+                item.name === "context" || !commands.some((command) => command.name === item.name),
             ).map(
               (item) =>
                 `  /${item.name}${item.usage === undefined ? "" : ` ${item.usage}`} — ${t(item.description)}`,
             ),
-            ...commands.map((command) =>
-              t("cli.helpCustom", { name: command.name, desc: command.description }),
-            ),
+            ...commands
+              .filter((command) => command.name.toLowerCase() !== "context")
+              .map((command) =>
+                t("cli.helpCustom", { name: command.name, desc: command.description }),
+              ),
           ].join("\n") +
           "\n",
       );
@@ -2089,6 +2097,10 @@ async function interactive(): Promise<void> {
       note(`${t("cli.cleared")}\n`);
       continue;
     }
+    if (builtin && name === "context") {
+      note(`${inspectContext(history, checkpoint, args)}\n`);
+      continue;
+    }
     if (builtin && name === "compact") {
       if (history.length < 3) {
         note(`${t("cli.short")}\n`);
@@ -2107,10 +2119,11 @@ async function interactive(): Promise<void> {
         continue;
       }
       checkpoint = result.checkpoint;
+      recordReplay(history, firstTitle(history), checkpoint);
       note(
         result.fallback
           ? `${t("cli.compactDrop", { count: result.checkpoint.upTo - before })}\n`
-          : `${t("cli.compacted", { count: result.checkpoint.upTo - before })}\n`,
+          : `${t(result.checkpoint.receipt?.partial ? "cli.compactPartial" : "cli.compacted", { count: result.checkpoint.upTo - before })}\n`,
       );
       continue;
     }

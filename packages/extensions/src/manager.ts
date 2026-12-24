@@ -493,6 +493,7 @@ export class ExtensionManager {
             manifest.type,
             entryText,
             new Set(manifest.files.map((file) => file.path)),
+            manifest.id,
           );
           if (!content.ok)
             throw new ExtensionError(
@@ -721,6 +722,7 @@ export class ExtensionManager {
       mine.type,
       entry.toString("utf8"),
       new Set(manifest.files.map((file) => file.path)),
+      manifest.id,
     );
     if (!parsed.ok)
       throw new ExtensionError(
@@ -774,12 +776,14 @@ export class ExtensionManager {
       try {
         const { manifest, content } = await this.#verifiedPackage(mine);
         if (installedRecord(await this.#load(), mine.id) !== mine) continue;
+        this.#requireTrust(mine);
         result.push({
           manifest,
           content: content as T,
           read: async (path) => {
             const current = installedRecord(await this.#load(), mine.id);
             if (current !== mine) throw new ExtensionError(et("ext.err.localManifestMismatch"));
+            this.#requireTrust(mine);
             return this.#readVerified(mine, manifest, path);
           },
         });

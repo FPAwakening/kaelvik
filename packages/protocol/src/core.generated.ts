@@ -20,6 +20,7 @@ export type CoreMethod =
   | "mcp.start"
   | "mcp.stop"
   | "mcp.write"
+  | "memory.veto"
   | "mode.ask_writes"
   | "mode.set"
   | "network.allow"

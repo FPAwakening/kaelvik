@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   canonicalJson,
@@ -10,9 +10,13 @@ import {
   type Fetcher,
   type HeroCardContent,
   type InstalledExtension,
+  type MarketHookEntry,
+  type McpReferenceEntry,
   OFFICIAL_KEYS,
   OFFICIAL_SOURCE,
+  type ProcedureReferenceEntry,
   permissionText,
+  type ReadOnlyAgentEntry,
   resolveSources,
   sha256Hex,
   sourcesFromEnvironment,
@@ -33,10 +37,28 @@ import type {
   MarketSignerChange,
   MarketSourceReview,
   MarketState,
+  PolicyInfo,
 } from "../shared.js";
 import { bundledMagpie } from "./bundled-magpie.js";
 import { currentLocale, t } from "./i18n.js";
 import type { Magpie } from "./magpie.js";
+
+interface RuntimeEntries {
+  mcp: McpReferenceEntry;
+  hook: MarketHookEntry;
+  subagent: ReadOnlyAgentEntry;
+  sop: ProcedureReferenceEntry;
+}
+
+export interface RuntimeIdentity {
+  id: string;
+  digest: string;
+}
+
+export type RuntimeEntry<K extends keyof RuntimeEntries> = RuntimeIdentity & {
+  version: string;
+  content: RuntimeEntries[K];
+};
 
 function withBundle(offline: (value: boolean) => void): Fetcher {
   return async (url, limit) => {
@@ -143,6 +165,8 @@ export class Market {
   /** The last extension rules a verified policy carried, kept for the times no project's core is running. */
   #orgRules: ExtensionPolicy | undefined;
   #saving = false;
+  #horonGeneration = 0;
+  #horonChanges = 0;
   magpie?: Magpie;
   #offline = false;
   #logQueue = Promise.resolve();
@@ -171,6 +195,66 @@ export class Market {
         manifest.id === "kaelvik.magpie" &&
         content.adapter === "magpie" &&
         manifest.permissions.includes("integration.magpie"),
+    );
+  }
+  #allowsRuntime(kind: keyof RuntimeEntries | "integration", policy: PolicyInfo | undefined) {
+    if (!policy || policy.degraded || policy.project?.role === "none") return false;
+    if (!policy.signed) return !policy.managed && this.#orgRules === undefined;
+    const rules = policy.extensions;
+    return (
+      rules !== undefined &&
+      !rules.disabled &&
+      rules.sources !== undefined &&
+      rules.types?.includes(kind) === true &&
+      canonicalJson(rules) === canonicalJson(this.#orgRules ?? {})
+    );
+  }
+
+  async activeHoron(policyNow: () => PolicyInfo | undefined) {
+    await this.#ready;
+    const generation = this.#horonGeneration;
+    const allowed = () =>
+      this.#horonChanges === 0 &&
+      this.#horonGeneration === generation &&
+      this.#allowsRuntime("integration", policyNow());
+    if (!allowed()) return undefined;
+    const active = await this.#manager.active<{ adapter: string }>("integration");
+    if (!allowed()) return undefined;
+    const entry = active.find(
+      ({ manifest, content }) =>
+        manifest.id === "kaelvik.horon-context" &&
+        content.adapter === "horon-context" &&
+        manifest.permissions.includes("integration.horon-context"),
+    );
+    if (entry)
+      return {
+        version: entry.manifest.version,
+        digest: sha256Hex(canonicalJson([generation, entry.manifest])),
+      };
+    return undefined;
+  }
+
+  async reportHoron(
+    version: string,
+    event: string,
+    decision:
+      | "referenced"
+      | "diagnosed"
+      | "discarded"
+      | "syncAuthorized"
+      | "syncUpdated"
+      | "syncStopped"
+      | "syncDenied"
+      | "syncRefused",
+    auditor: ExtensionAuditor,
+  ) {
+    await this.#record(
+      `kaelvik.horon-context@${version}`,
+      decision,
+      `horon-context:${event}`,
+      decision,
+      event,
+      auditor,
     );
   }
   async reportSync(
@@ -218,6 +302,7 @@ export class Market {
     detail: string,
     action = decision,
     message?: string,
+    auditor?: ExtensionAuditor,
   ): Promise<void> {
     this.#logs.unshift({ at: Date.now(), target, action, ...(message ? { message } : {}) });
     this.#logs = this.#logs.slice(0, 150);
@@ -228,7 +313,7 @@ export class Market {
       })
       .catch(() => undefined);
     await this.#logQueue;
-    const core = this.#auditor();
+    const core = auditor ?? this.#auditor();
     if (core !== undefined) {
       try {
         await core.recordExtension(target, decision, detail);
@@ -275,6 +360,7 @@ export class Market {
         : undefined;
     const rules = typeof parsed === "string" ? undefined : parsed;
     if (JSON.stringify(rules) === JSON.stringify(this.#orgRules)) return;
+    this.#horonGeneration += 1;
     this.#reviews.clear();
     this.#orgRules = rules;
     await this.magpie?.reconcile();
@@ -400,6 +486,8 @@ export class Market {
   }
 
   async #act(work: () => Promise<unknown>): Promise<MarketResult> {
+    this.#horonGeneration += 1;
+    this.#horonChanges += 1;
     try {
       await this.#ready;
       await work();
@@ -407,6 +495,9 @@ export class Market {
       return { state: await this.state() };
     } catch (error) {
       return { error: errorText(error) };
+    } finally {
+      this.#horonChanges -= 1;
+      this.#horonGeneration += 1;
     }
   }
 
@@ -435,7 +526,10 @@ export class Market {
   setEnabled(id: unknown, enabled: unknown): Promise<MarketResult> {
     if (typeof id !== "string" || typeof enabled !== "boolean")
       return Promise.resolve({ error: t("main.market.badRequest") });
-    return this.#act(() => this.#manager.setEnabled(id, enabled));
+    return this.#act(async () => {
+      await this.#manager.setEnabled(id, enabled);
+      if (id === "kaelvik.magpie" && !enabled) await this.magpie?.disabledByUser();
+    });
   }
 
   uninstall(id: unknown): Promise<MarketResult> {
@@ -545,6 +639,95 @@ export class Market {
         return { id: extension.manifest.id, content: extension.content };
       }),
     );
+  }
+
+  /**
+   * Runtime contributions must be authorized for the conversation's project.
+   * The market holds the most recently synchronized organization's rules;
+   * never let a different project's rules authorize a runtime contribution.
+   * Managed hosts must explicitly allow the kind and the source.
+   */
+  async activeRuntime<K extends keyof RuntimeEntries>(
+    kind: K,
+    policy: PolicyInfo,
+  ): Promise<RuntimeEntry<K>[]> {
+    await this.#ready;
+    const allowed = () => this.#allowsRuntime(kind, policy);
+    if (!allowed()) return [];
+    const active = await this.#manager.active<RuntimeEntries[K]>(kind).catch(() => []);
+    if (!allowed()) return [];
+    return active.map(({ manifest, content }) => ({
+      id: manifest.id,
+      version: manifest.version,
+      digest: sha256Hex(canonicalJson(manifest)),
+      content,
+    }));
+  }
+
+  /** Records only the extension identity and a host-defined event, not a prompt or tool payload. */
+  async runtimeEvent(
+    target: RuntimeEntry<keyof RuntimeEntries>,
+    decision: string,
+    detail: string,
+    auditor: ExtensionAuditor,
+  ) {
+    await this.#record(
+      `${target.id}@${target.version}`,
+      decision,
+      detail,
+      decision,
+      undefined,
+      auditor,
+    );
+  }
+
+  #selectionPath(project: string, session: string, kind: "mcp" | "sop"): string {
+    return join(
+      this.#dir,
+      "runtime-selections",
+      `${sha256Hex(canonicalJson([project, session, kind]))}.json`,
+    );
+  }
+
+  /** Keep a chosen restriction when a conversation is retired or the desktop restarts. */
+  async runtimeSelection(
+    project: string,
+    session: string,
+    kind: "mcp" | "sop",
+  ): Promise<RuntimeIdentity | null> {
+    try {
+      const selected = JSON.parse(
+        await readFile(this.#selectionPath(project, session, kind), "utf8"),
+      );
+      if (typeof selected.id === "string" && /^[a-f0-9]{64}$/.test(selected.digest)) {
+        return { id: selected.id, digest: selected.digest };
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    }
+    // A corrupt selection must never mean every tool has become available.
+    return { id: "", digest: "" };
+  }
+
+  async saveRuntimeSelection(
+    project: string,
+    session: string,
+    kind: "mcp" | "sop",
+    selection: RuntimeIdentity | null,
+  ): Promise<void> {
+    const path = this.#selectionPath(project, session, kind);
+    if (selection === null) {
+      await rm(path, { force: true });
+      return;
+    }
+    const temporary = `${path}.${randomUUID()}.tmp`;
+    await mkdir(join(this.#dir, "runtime-selections"), { recursive: true });
+    try {
+      await writeFile(temporary, canonicalJson(selection), { flag: "wx" });
+      await rename(temporary, path);
+    } finally {
+      await rm(temporary, { force: true });
+    }
   }
 
   /** What the active extensions give the interface; pictures become data URLs. */

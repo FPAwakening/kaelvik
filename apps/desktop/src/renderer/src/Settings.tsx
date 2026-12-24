@@ -8,6 +8,7 @@ import { Icon, type IconName } from "./Icon.js";
 import { useT } from "./i18n.js";
 import { LanguageServers } from "./LanguageServers.js";
 import { LinkedDirs } from "./LinkedDirs.js";
+import { McpReferences } from "./McpReferences.js";
 import { MemorySettings } from "./MemorySettings.js";
 import { hasPlaceholder, MCP_TEMPLATES, templateName } from "./mcpTemplates.js";
 import { OrgWizard } from "./OrgWizard.js";
@@ -1235,6 +1236,7 @@ export function Settings({
             {t("set.mcp.h4")}
             <Tip>{t("set.mcp.tip")}</Tip>
           </h4>
+          <McpReferences />
           {servers.length === 0 && <p className="sub">{t("set.mcp.empty")}</p>}
           {servers.map((server) => {
             const edit = (patch: Partial<ServerDraft>) =>

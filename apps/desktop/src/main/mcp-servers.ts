@@ -62,7 +62,7 @@ export function createMcpServers(host: McpServersHost) {
   }
 
   /** The external servers the policy in force permits in one project: the organization's while it is signed. */
-  function permittedClients(project: string): McpClient[] {
+  function permittedClients(project: string, start = true): McpClient[] {
     const core = host.projectCores.get(project)?.core;
     if (core === undefined) return [];
     if (!host.policy().signed) {
@@ -72,8 +72,8 @@ export function createMcpServers(host: McpServersHost) {
     }
     const wanted = host.policy().mcpServers ?? [];
     for (const [key, entry] of orgMcp) {
+      if (mcpProject(key) !== project) continue;
       if (
-        mcpProject(key) !== project ||
         !wanted.some(
           (server) =>
             mcpKey(project, `org-${server.name}`) === key && server.command === entry.command,
@@ -83,7 +83,7 @@ export function createMcpServers(host: McpServersHost) {
         orgMcp.delete(key);
       }
     }
-    for (const server of wanted) {
+    for (const server of start ? wanted : []) {
       const id = `org-${server.name}`;
       const key = mcpKey(project, id);
       if (orgMcp.has(key)) continue;

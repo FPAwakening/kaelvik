@@ -47,6 +47,8 @@ pub enum CoreMethod {
     McpStop,
     #[serde(rename = "mcp.write")]
     McpWrite,
+    #[serde(rename = "memory.veto")]
+    MemoryVeto,
     #[serde(rename = "mode.ask_writes")]
     ModeAskWrites,
     #[serde(rename = "mode.set")]

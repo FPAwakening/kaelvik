@@ -85,7 +85,7 @@ describe("parseExtensionPolicy", () => {
             keys: { corp: key.toUpperCase() },
           },
         ],
-        types: ["theme", "theme", "hero-card"],
+        types: ["theme", "theme", "hero-card", "hook", "subagent", "mcp", "sop"],
       }),
     ).toEqual({
       sources: [
@@ -96,7 +96,7 @@ describe("parseExtensionPolicy", () => {
           keys: { corp: key },
         },
       ],
-      types: ["theme", "hero-card"],
+      types: ["theme", "hero-card", "hook", "subagent", "mcp", "sop"],
     });
     expect(parseExtensionPolicy({ disabled: true })).toEqual({ disabled: true });
   });

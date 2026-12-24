@@ -185,20 +185,34 @@ jobs:
         run: node --test apps/desktop/e2e/stalled.test.mjs
       - name: Smoke test the packaged macOS app
         if: runner.os == 'macOS'
+        id: mac-package
         run: |
+          node scripts/verify-mac-update.mjs apps/desktop/release
           bundles=(apps/desktop/release/mac*/Kaelvik.app/Contents)
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${bundles[0]}/Info.plist")
           export KAELVIK_E2E_APP="$PWD/${bundles[0]}/MacOS/$executable"
           node --test apps/desktop/e2e/stalled.test.mjs
       - uses: actions/upload-artifact@v4
+        if: runner.os != 'macOS'
         with:
           name: installer-${{ matrix.os }}
           path: |
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
-            apps/desktop/release/*.yml
-            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
+            apps/desktop/release/dev*.yml
+            apps/desktop/release/beta*.yml
+            apps/desktop/release/alpha*.yml
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/*.AppImage.blockmap
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: installer-${{ matrix.os }}
+          path: ${{ steps.mac-package.outputs.mac-artifacts }}
           if-no-files-found: error
           retention-days: 14
 

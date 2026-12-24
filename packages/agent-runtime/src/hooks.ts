@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import type { ToolCall, ToolGateway, ToolOutcome } from "@kaelvik/engine";
+import { describeHookInput, HOOK_EVENTS, type HookDebugObserver } from "./hook-debug.js";
+import type { memoryGate } from "./memory-rules.js";
+import { rt } from "./text.js";
 
 /** One of the moments a hook can run. */
 export type HookEvent =
@@ -21,15 +24,6 @@ export interface Hook {
   command: string;
 }
 
-const EVENTS: readonly HookEvent[] = [
-  "before_tool",
-  "after_tool",
-  "stop",
-  "prompt",
-  "session_start",
-  "pre_compact",
-  "subagent_stop",
-];
 const TIMEOUT_MS = 30_000;
 /** How much of a hook's stderr is kept: the end, where the reason usually is. */
 const MAX_STDERR_BYTES = 64_000;
@@ -71,7 +65,7 @@ export async function loadHooks(dir: string): Promise<Hook[]> {
   for (const item of raw) {
     const hook = item as { event?: unknown; match?: unknown; command?: unknown };
     if (
-      EVENTS.includes(hook.event as HookEvent) &&
+      HOOK_EVENTS.includes(hook.event as HookEvent) &&
       typeof hook.command === "string" &&
       hook.command.trim() !== "" &&
       (hook.match === undefined || typeof hook.match === "string")
@@ -95,13 +89,24 @@ function matches(hook: Hook, name: string): boolean {
 }
 
 /** Runs one hook; resolves with its exit code and what it printed, each bounded. */
+interface HookRun {
+  code: number;
+  stdout: string;
+  stderr: string;
+  termination?: "cancelled" | "timeout" | "failed";
+}
+
 function runHook(
   hook: Hook,
   input: HookInput,
   cwd: string,
   signal?: AbortSignal,
-): Promise<{ code: number; stdout: string; stderr: string }> {
+): Promise<HookRun> {
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ code: 1, stdout: "", stderr: "Hook cancelled", termination: "cancelled" });
+      return;
+    }
     const decode = (bytes: Buffer): string => {
       // A localized Windows console writes the machine's code page, not UTF-8.
       try {
@@ -146,24 +151,29 @@ function runHook(
       // A process group of its own, so a timed-out hook can be killed with
       // whatever it started; the shell's own death leaves children behind.
       ...(process.platform === "win32" ? {} : { detached: true }),
-      // A run the person stops must not wait out a hook's time limit.
-      ...(signal === undefined ? {} : { signal }),
     });
     let settled = false;
+    let termination: HookRun["termination"];
     const finish = (code: number) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve({ code, stdout: out.text(10_000), stderr: err.text(2000) });
+      signal?.removeEventListener("abort", cancel);
+      resolve({
+        code: termination === undefined ? code : 1,
+        stdout: out.text(10_000),
+        stderr: err.text(2000),
+        ...(termination === undefined ? {} : { termination }),
+      });
     };
     const killTree = () => {
       if (child.pid === undefined) return;
       if (process.platform === "win32") {
         // The shell is what `child` is; only the tree form reaches what it started.
-        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }).on(
-          "error",
-          () => undefined,
-        );
+        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+          stdio: "ignore",
+          windowsHide: true,
+        }).on("error", () => undefined);
       } else {
         try {
           process.kill(-child.pid, "SIGKILL");
@@ -172,25 +182,44 @@ function runHook(
         }
       }
     };
-    const timer = setTimeout(() => {
+    const stop = (reason: "cancelled" | "timeout") => {
+      if (settled || termination !== undefined) return;
+      termination = reason;
       killTree();
       // Pipes inherited by a grandchild can hold `close` back even after the
       // tree is gone; the answer is due anyway.
       setTimeout(() => finish(1), 3_000).unref();
-    }, TIMEOUT_MS);
+    };
+    const cancel = () => stop("cancelled");
+    const timer = setTimeout(() => stop("timeout"), TIMEOUT_MS);
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
-    child.on("error", () => finish(1));
+    child.on("error", () => {
+      termination ??= "failed";
+      finish(1);
+    });
     child.on("close", (code) => finish(code ?? 1));
     // A hook that never reads its input closes the pipe early; the write
     // failing must not take the host down, the input is simply unheard.
     child.stdin?.on("error", () => undefined);
     child.stdin?.end(JSON.stringify(input));
+    signal?.addEventListener("abort", cancel, { once: true });
+    if (signal?.aborted) cancel();
   });
 }
 
 export interface HooksOptions {
   hooks: readonly Hook[];
+  debug?: HookDebugObserver;
+  /** Declarative market guards may only veto a call and never run a program. */
+  marketGuard?: (tool: string, signal?: AbortSignal) => Promise<string | undefined>;
+  /** Recheck current deny-only guards without another debugger breakpoint before the actual tool. */
+  marketGuardRecheck?: (tool: string, signal?: AbortSignal) => Promise<string | undefined>;
+  /** A host's independently authorized live guard may change even without a breakpoint. */
+  recheckGuard?: (tool: string) => Promise<string | undefined>;
+  beforeInvoke?: (tool: string) => Promise<boolean>;
+  memoryGuard?: ReturnType<typeof memoryGate>;
+  recordMemoryVeto?: (id: string | undefined) => Promise<void>;
   /** The directory hooks run in — the project. */
   cwd: string;
   /** The conversation the hooks serve, carried into their standard input. */
@@ -207,6 +236,51 @@ export interface HookOutcome {
   stderr: string;
 }
 
+async function observedHook(
+  hook: Hook,
+  index: number,
+  input: HookInput,
+  options: HooksOptions,
+  signal?: AbortSignal,
+): Promise<HookRun> {
+  const hookId = `configured:${index + 1}`;
+  const target = {
+    source: "configured" as const,
+    hookId,
+    event: hook.event,
+    input: describeHookInput(input),
+  };
+  const ticket = await options.debug?.before(target, signal);
+  if (ticket?.proceed === false || signal?.aborted) {
+    options.debug?.after(ticket?.id, "cancelled", { code: 1, stdoutChars: 0, stderrChars: 0 });
+    options.record(
+      `hook ${hook.event}: ${hookId}`,
+      `cancelled${ticket?.id ? ` trace ${ticket.id}` : ""}`,
+    );
+    return { code: 1, stdout: "", stderr: "Hook cancelled", termination: "cancelled" };
+  }
+  const outcome = await runHook(hook, input, options.cwd, signal).catch(
+    (): HookRun => ({ code: 1, stdout: "", stderr: "could not start", termination: "failed" }),
+  );
+  const status =
+    outcome.termination ??
+    (outcome.code === 0
+      ? "passed"
+      : hook.event === "before_tool" || hook.event === "prompt"
+        ? "refused"
+        : "failed");
+  options.debug?.after(ticket?.id, status, {
+    code: outcome.code,
+    stdoutChars: outcome.stdout.length,
+    stderrChars: outcome.stderr.length,
+  });
+  options.record(
+    `hook ${hook.event}: ${hookId}`,
+    `exit ${outcome.code}${ticket?.id ? ` trace ${ticket.id}` : ""}`,
+  );
+  return outcome;
+}
+
 /**
  * Runs the event hooks that do not belong to a tool call. What they printed
  * and how they exited comes back; what it means — a refused prompt, context
@@ -219,16 +293,17 @@ export async function runEventHooks(
   signal?: AbortSignal,
 ): Promise<HookOutcome[]> {
   const outcomes: HookOutcome[] = [];
-  for (const hook of options.hooks) {
+  for (const [index, hook] of options.hooks.entries()) {
     if (hook.event !== event) continue;
-    const outcome = await runHook(
+    const outcome = await observedHook(
       hook,
+      index,
       { cwd: options.cwd, sessionId: options.sessionId, ...input, event },
-      options.cwd,
+      options,
       signal,
-    ).catch(() => ({ code: 1, stdout: "", stderr: "could not start" }));
-    options.record(`hook ${event}: ${hook.command}`, `exit ${outcome.code}`);
+    );
     outcomes.push({ hook, ...outcome });
+    if (signal?.aborted) break;
   }
   return outcomes;
 }
@@ -240,26 +315,53 @@ export async function runEventHooks(
  * outside the sandbox as the person's own commands; each run is audited.
  */
 export function withHooks(gateway: ToolGateway, options: HooksOptions): ToolGateway {
-  if (options.hooks.length === 0) return gateway;
+  if (
+    options.hooks.length === 0 &&
+    !options.memoryGuard &&
+    !options.marketGuard &&
+    !options.recheckGuard
+  )
+    return gateway;
   const forEvent = (event: HookEvent, name: string) =>
-    options.hooks.filter((hook) => hook.event === event && matches(hook, name));
+    [...options.hooks.entries()].filter(([, hook]) => hook.event === event && matches(hook, name));
+  const cancel = (): ToolOutcome => ({ isError: true, content: "Hook cancelled" });
+  const memoryRefusal = async (call: ToolCall): Promise<ToolOutcome | undefined> => {
+    const refusal = await options.memoryGuard?.(call, options.cwd);
+    if (!refusal) return;
+    if (options.recordMemoryVeto) await options.recordMemoryVeto(refusal.id).catch(() => undefined);
+    else options.record("memory-guard", refusal.id ? `deny ${refusal.id}` : "unavailable");
+    return {
+      isError: true,
+      content: refusal.id
+        ? rt("rt.memRule.denied", { id: refusal.id })
+        : rt("rt.memRule.unavailable"),
+    };
+  };
   return {
     list: () => gateway.list(),
     async invoke(call: ToolCall, signal: AbortSignal): Promise<ToolOutcome> {
+      const pauseSequence = options.debug?.pauseSequence();
+      const marketRefusal = await options.marketGuard?.(call.name, signal);
+      if (signal.aborted) return cancel();
+      if (marketRefusal !== undefined) return { isError: true, content: marketRefusal };
+      const refusal = await memoryRefusal(call);
+      if (signal.aborted) return cancel();
+      if (refusal) return refusal;
       const input = {
         tool: call.name,
         arguments: call.arguments,
         cwd: options.cwd,
         sessionId: options.sessionId,
       };
-      for (const hook of forEvent("before_tool", call.name)) {
-        const outcome = await runHook(
+      for (const [index, hook] of forEvent("before_tool", call.name)) {
+        const outcome = await observedHook(
           hook,
+          index,
           { ...input, event: "before_tool" },
-          options.cwd,
+          options,
           signal,
-        ).catch(() => ({ code: 1, stderr: "could not start" }));
-        options.record(`hook before_tool ${call.name}: ${hook.command}`, `exit ${outcome.code}`);
+        );
+        if (signal.aborted) return cancel();
         if (outcome.code !== 0) {
           return {
             content: `A hook refused ${call.name}: ${outcome.stderr || hook.command}`,
@@ -267,23 +369,41 @@ export function withHooks(gateway: ToolGateway, options: HooksOptions): ToolGate
           };
         }
       }
+      // Waiting at a debugger breakpoint (or just a slow hook) cannot pin
+      // an earlier authorization or an earlier absence of a veto.
+      if (pauseSequence !== undefined && options.debug?.pauseSequence() !== pauseSequence) {
+        const refreshed = await options.marketGuardRecheck?.(call.name, signal);
+        if (signal.aborted) return cancel();
+        if (refreshed !== undefined) return { isError: true, content: refreshed };
+        const latestMemory = await memoryRefusal(call);
+        if (signal.aborted) return cancel();
+        if (latestMemory) return latestMemory;
+        if (options.beforeInvoke && !(await options.beforeInvoke(call.name))) {
+          return { isError: true, content: "Denied by the current policy." };
+        }
+      }
+      if (signal.aborted) return cancel();
+      const liveRefusal = await options.recheckGuard?.(call.name);
+      if (signal.aborted) return cancel();
+      if (liveRefusal !== undefined) return { isError: true, content: liveRefusal };
       const result = await gateway.invoke(call, signal);
-      for (const hook of forEvent("after_tool", call.name)) {
-        const outcome = await runHook(
+      for (const [index, hook] of forEvent("after_tool", call.name)) {
+        const outcome = await observedHook(
           hook,
+          index,
           {
             ...input,
             event: "after_tool",
             result: result.content.slice(0, 20_000),
             isError: result.isError,
           },
-          options.cwd,
+          options,
           signal,
-        ).catch(() => ({ code: 1, stderr: "could not start" }));
-        options.record(`hook after_tool ${call.name}: ${hook.command}`, `exit ${outcome.code}`);
+        );
         if (outcome.code !== 0 && outcome.stderr !== "") {
           result.content = `${result.content}\n\n[A hook on ${call.name} reports: ${outcome.stderr}]`;
         }
+        if (signal.aborted) break;
       }
       return result;
     },

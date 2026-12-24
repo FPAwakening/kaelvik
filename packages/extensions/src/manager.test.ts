@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,6 +8,7 @@ import { writeSamplePackages } from "./fixtures.js";
 import { type AuditEntry, defaultFetcher, ExtensionError, ExtensionManager } from "./manager.js";
 import type { HeroCardContent, ThemeContent } from "./manifest.js";
 import { buildMarket } from "./publish.js";
+import { PERMISSIONS_BY_TYPE } from "./schema.js";
 import { generateSigningKey, sha256Hex, signManifest } from "./signing.js";
 import { resolveSources } from "./sources.js";
 
@@ -77,6 +78,64 @@ describe("installing from a market", () => {
     expect((await manager.details("test", "kaelvik.hero-card")).permissions).toEqual([
       "ui.home-card",
     ]);
+  });
+
+  it("re-verifies runtime declarations on activation and honors type, source and file revocation", async () => {
+    const declarations = [
+      ["mcp", { serverId: "configured", tools: ["search"] }],
+      ["sop", { procedureId: "fix-defect" }],
+      ["hook", { event: "before_tool", tools: ["file_delete"], effect: "deny", reason: "review" }],
+      [
+        "subagent",
+        { name: "inspector", description: "Inspect", instructions: "Read", tools: ["file_read"] },
+      ],
+    ] as const;
+    const sources = [];
+    for (const [type, entry] of declarations) {
+      const dir = join(root, "src", type);
+      await mkdir(dir);
+      await writeFile(
+        join(dir, "extension.json"),
+        JSON.stringify({
+          id: `author.${type}`,
+          name: type,
+          version: "1.0.0",
+          type,
+          description: type,
+          author: { name: "Test author" },
+          engines: { kaelvik: ">=0.0.0" },
+          permissions: PERMISSIONS_BY_TYPE[type],
+          entry: "runtime.json",
+        }),
+      );
+      await writeFile(join(dir, "runtime.json"), JSON.stringify(entry));
+      sources.push(dir);
+    }
+    await buildMarket({
+      packages: sources,
+      out: market,
+      name: "Runtime test market",
+      key: { id: "test", privateKey: key.privateKey },
+    });
+    for (const [type, entry] of declarations) {
+      const id = `author.${type}`;
+      expect((await manager.install("test", id)).status).toBe("active");
+      expect((await manager.active(type))[0]?.content).toEqual(entry);
+      await manager.setEnabled(id, false);
+      expect(await manager.active(type)).toEqual([]);
+      await manager.setEnabled(id, true);
+    }
+    policy = { types: ["hook"] };
+    for (const [type] of declarations) {
+      expect(await manager.active(type)).toHaveLength(type === "hook" ? 1 : 0);
+    }
+    policy = { sources: [] };
+    expect(await manager.active("hook")).toEqual([]);
+    policy = undefined;
+    const [beforeChange] = await manager.active("hook");
+    await writeFile(join(root, "data", "packages", "author.hook", "1.0.0", "runtime.json"), "{}");
+    expect(await manager.active("hook")).toEqual([]);
+    await expect(beforeChange?.read("runtime.json")).rejects.toThrow(ExtensionError);
   });
 
   it("installs, disables, enables and uninstalls, writing each step to the audit log", async () => {

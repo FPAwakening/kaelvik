@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -64,6 +64,14 @@ describe("the extension market", () => {
     });
     market = await serve(root);
     box = sandbox({ "a.txt": "one\n" });
+    mkdirSync(join(box.data, "extensions"), { recursive: true });
+    writeFileSync(
+      join(box.data, "extensions", "activity.json"),
+      JSON.stringify([
+        { at: 1, action: "futureAction", target: "fixture.history" },
+        { at: 2, action: "runtimeUsed", target: "fixture.runtime" },
+      ]),
+    );
     model = await startModel(() => ({ text: "好的。" }));
     app = await launch(box, model, {
       KAELVIK_MARKET_SOURCES: JSON.stringify([
@@ -101,6 +109,19 @@ describe("the extension market", () => {
     assert.equal(await app.ev(`!!document.querySelector(".hero")`), false);
     assert.equal(await app.ev(`!!document.querySelector(".intro .cta")`), true);
     assert.match(await app.ev(`document.querySelector(".quick").innerText`), /扩展中心/);
+  });
+
+  it("keeps the activity panel usable with newer or unknown audit actions", async () => {
+    await app.open("扩展中心");
+    await app.until(`!!document.querySelector('[data-tab="logs"]')`);
+    await app.click(`document.querySelector('[data-tab="logs"]')`);
+    await app.until(`document.querySelector(".market-activity")?.textContent.includes("其他活动")`);
+    assert.ok(
+      (await app.ev(`document.querySelector(".market-activity").textContent`)).includes(
+        "已使用扩展能力",
+      ),
+    );
+    await app.click(`document.querySelector('[data-tab="browse"]')`);
   });
 
   it("lists, searches and shows the verified details of what the markets offer", async () => {

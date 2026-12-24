@@ -1,6 +1,6 @@
 {
   "name": "@kaelvik/desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Kaelvik desktop application",
   "license": "AGPL-3.0-only",
@@ -50,6 +50,13 @@
     ],
     "extraResources": [
       {
+        "from": "magpie",
+        "to": "magpie",
+        "filter": [
+          "kaelvik.agent.js"
+        ]
+      },
+      {
         "from": "../../target/release",
         "to": "bin",
         "filter": [
@@ -77,8 +84,10 @@
     },
     "mac": {
       "target": [
-        "dmg"
+        "dmg",
+        "zip"
       ],
+      "artifactName": "Kaelvik-${version}-${arch}-mac.${ext}",
       "category": "public.app-category.developer-tools",
       "icon": "../../assets/brand/app-icon.icns"
     },

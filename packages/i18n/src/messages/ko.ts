@@ -360,6 +360,22 @@ export const ko: Messages = {
   "builtin.model.usage": "[모델 이름]",
   "builtin.prompt.args": "추가 요구 사항: {args}",
   "builtin.clear.desc": "새 세션 시작(현재 세션은 목록에 남습니다)",
+  "ctxArchive.desc": "현재 대화에서 축약된 기록을 로컬에서 확인",
+  "ctxArchive.clip":
+    "최근 축약: [{start}, {end}) 범위의 도구 본문을 줄였습니다. 예상 입력 {before} → {after} 토큰.",
+  "ctxArchive.summary":
+    "최근 요약: 기록 [{start}, {end})을 요약했습니다. 예상 입력 {before} → {after} 토큰.",
+  "ctxArchive.fallback": "요약을 생성하지 못해 자동 발췌본을 사용했습니다.",
+  "ctxArchive.partial":
+    "요약 입력 또는 출력이 불완전합니다. 중요한 내용은 원본 대화 기록에서 확인하세요.",
+  "ctxArchive.requestsOmitted":
+    "이전 사용자 메시지 {n}개가 요약에 인용되지 않았으며 원본 대화 기록에 남아 있습니다.",
+  "ctxArchive.ids": "조회 가능한 기록 번호(최신순): {ids}",
+  "ctxArchive.none": "이 페이지에는 줄인 기록이 없습니다.",
+  "ctxArchive.usage":
+    "/context <번호> [위치]로 최대 2,000자를 로컬에서 읽거나 /context list [번호]로 이전 목록을 확인하세요. 모델에 전송되지 않습니다.",
+  "ctxArchive.missing": "이 대화의 해당 번호와 위치에는 표시할 보관 본문이 없습니다.",
+  "ctxArchive.page": "로컬 기록 #{i}: 총 {length}자 중 [{offset}, {end}).",
   "builtin.compact.desc": "이전 대화를 요약으로 압축해 토큰 절약",
   "builtin.model.desc": "대화에 사용할 모델 전환",
   "builtin.plan.desc": "계획 모드 전환: 읽기만 하고 먼저 계획을 제시하며 확인 후 실행",
@@ -1016,6 +1032,28 @@ export const ko: Messages = {
   "set.org.url.ph": "예: https://kaelvik.corp.example",
   "set.org.key": "정책 공개 키",
   "set.org.key.ph": "서버 시작 시 출력되는 64자리 16진수",
+  "set.memRule.title": "실행 가능한 개인 메모리 규칙",
+  "set.memRule.hint":
+    "지정된 도구 호출만 거부합니다. 자연어 의미를 해석하거나 조직 정책을 대체하지 않습니다. 파일 도구는 작업 공간 상대 경로, shell_run은 명령 전체, remember는 앞뒤 공백을 제거한 전체 텍스트를 비교합니다. 다른 도구나 동등한 동작은 대상이 아닙니다.",
+  "set.memRule.tool": "차단할 도구",
+  "set.memRule.value": "일치 값(경로는 / 사용)",
+  "set.memRule.reason": "로컬 설명(모델에 보내지 않음)",
+  "set.memRule.add": "차단 규칙 추가",
+  "set.memRule.review": "변경 사항 검토",
+  "set.memRule.apply": "확인 후 적용",
+  "set.memRule.confirm":
+    "위의 전체 목록을 확인하세요. 규칙 추가·비활성화·삭제는 이후 호출에 적용되며 이미 실행 중인 호출을 취소하지 않습니다.",
+  "set.memRule.reload": "저장된 규칙 다시 불러오기",
+  "set.memRule.saved": "규칙을 저장했습니다.",
+  "set.memRule.invalid": "저장하지 못했습니다. 규칙 필드, 경로와 개수 제한을 확인하세요.",
+  "set.memRule.unreadable":
+    "개인 규칙을 읽을 수 없습니다. 작업 공간 밖의 사용자 데이터 디렉터리에 있는 memory-guard.json을 확인하세요. 관련 도구는 실행되지 않습니다.",
+  "set.memRule.stale": "다른 창에서 규칙을 변경했습니다. 다시 불러온 후 편집하세요.",
+  "set.memRule.enabled": "활성화",
+  "set.memRule.remove": "삭제",
+  "rt.memRule.denied":
+    "개인 메모리 규칙 {id}에서 이 도구 호출을 거부했습니다. 개인 메모리 설정에서 확인하세요. 동등한 작업으로 다시 시도하지 마세요.",
+  "rt.memRule.unavailable": "개인 메모리 규칙을 검증할 수 없어 이 도구 호출을 실행하지 않았습니다.",
   "set.memory.h4": "개인 메모리",
   "set.memory.tip":
     "어떤 프로젝트를 열든 에이전트에게 전달되는, 사용자에 대한 장기 정보. 저장 위치: ",
@@ -1098,6 +1136,16 @@ export const ko: Messages = {
   "set.mcp.env.saved": "저장됨: {keys}. 비워 두면 변경되지 않습니다",
   "set.mcp.env.ph": "없으면 비워 두세요",
   "set.mcp.tools": "{n}개의 도구 제공",
+  "set.mcp.reference.title": "확장 참조",
+  "set.mcp.reference.hint":
+    "현재 프로젝트에서 참조할 수 있는 ID와 이미 발견되어 허용된 도구 이름만 표시합니다. ID는 serverId에, 도구 이름은 최대 32개까지 tools에 지정합니다. 이 패널을 열어도 서버를 시작하지 않습니다.",
+  "set.mcp.reference.refresh": "로컬 목록 새로 고침",
+  "set.mcp.reference.failed": "참조 정보를 읽을 수 없습니다.",
+  "set.mcp.reference.loading": "로컬 정보 읽는 중…",
+  "set.mcp.reference.empty": "현재 프로젝트에 적합한 서버 설정이 없습니다.",
+  "set.mcp.reference.ready": "실행 중",
+  "set.mcp.reference.off": "실행 중이 아님",
+  "set.mcp.reference.noTools": "현재 발견되어 참조할 수 있는 허용 도구가 없습니다.",
   "set.mcp.add": "외부 도구 서비스 추가",
   "set.mcp.template": "템플릿에서 추가…",
   "set.mcp.template.aria": "템플릿에서 외부 도구 서비스 추가",
@@ -1237,8 +1285,9 @@ export const ko: Messages = {
   "main.compact.keepAll": "최근 대화는 모두 원문 보존이 필요해 압축할 부분이 없습니다.",
   "main.compact.fail":
     "요약을 만들지 못했습니다. 이전 {n}개 메시지가 모델의 시야에서 제외되었습니다.",
-  "main.compact.done":
-    "이전 {n}개 메시지를 요약으로 압축했습니다. 이후 요청의 tokens가 줄어듭니다.",
+  "main.compact.done": "이전 {n}개 메시지를 요약으로 압축했습니다. 원본 대화 기록도 보존됩니다.",
+  "main.compact.partial":
+    "이전 {n}개 메시지를 압축했지만 요약이 불완전합니다. /context에서 원본 대화 기록을 확인하세요.",
   "main.branch.rewind": "되돌리기",
   "main.worktree.none": "이 세션에는 별도 작업 트리가 없습니다.",
   "main.worktree.busy": "Agent가 작업 중입니다. 이번 차례가 끝난 후 적용하세요.",
@@ -1504,10 +1553,39 @@ export const ko: Messages = {
     "서명된 Markdown 작업 지침을 에이전트에 추가합니다. 설치 시 마켓 코드는 실행되지 않습니다.",
   "ext.point.mcp": "MCP 도구",
   "ext.point.mcp.note":
-    "외부 도구 서비스를 등록하며 호출할 때마다 확인합니다. 확장 포인트는 예약되어 이후 버전에서 활성화됩니다.",
+    "이미 설정된 MCP 서버의 지정된 도구를 참조합니다. 서버를 등록하거나 시작할 수 없으며 호출할 때마다 승인이 필요합니다.",
   "ext.point.integration": "외부 연동",
   "ext.point.integration.note": "설치 후 연결을 허용하세요. 언제든 연결을 해제할 수 있습니다.",
   "ext.perm.magpie": "로컬 Magpie에 연결하여 허용된 모델, 스킬, 지침 및 MCP를 사용합니다.",
+  "market.runtime.session": "이 대화의 확장",
+  "market.runtime.no-session": "먼저 확장을 사용할 대화를 여세요.",
+  "market.runtime.selected": "MCP 도구가 {id}(으)로 제한됩니다.",
+  "market.runtime.lost":
+    "{id}을(를) 사용할 수 없습니다. 다시 선택하기 전까지 이 대화에서는 MCP 도구를 쓸 수 없습니다.",
+  "market.runtime.confirm":
+    "제한을 해제하면 이 대화에 원래 허용된 MCP 도구로 돌아갑니다. 호출할 때는 여전히 승인이 필요합니다.",
+  "market.runtime.restore": "제한 해제 확인",
+  "market.runtime.reset": "MCP 도구 모음 제한 해제…",
+  "market.runtime.mcpHint":
+    "이 대화에 이미 구성되고 허용된 MCP 도구만 필터링합니다. 서버를 시작하거나 권한을 추가하지 않습니다.",
+  "market.runtime.sopHint":
+    "현재 정책에서 이미 허용한 워크플로를 선택합니다. 작업은 시작되지 않습니다.",
+  "market.runtime.mcpUse": "이 대화에 도구 모음 적용",
+  "market.runtime.sopUse": "이 대화에 워크플로 선택",
+  "market.runtime.done": "대화 설정을 업데이트했습니다.",
+  "market.runtime.busy": "현재 작업이 끝난 후 다시 시도하세요.",
+  "market.runtime.inactive": "확장이 비활성화되었거나 변경되었거나 더 이상 신뢰되지 않습니다.",
+  "market.runtime.unavailable":
+    "이 대화에 일치하는 승인된 구성이 없습니다. 변경 사항을 적용하지 않았습니다.",
+  "main.market.runtimeRevoked":
+    "선택한 확장 워크플로를 사용할 수 없습니다. 실행 모드를 다시 선택하세요.",
+  "main.market.runtimeHookVeto": "확장 {id}이(가) 이 도구 호출을 거부했습니다.",
+  "main.market.runtimeBusy": "확장을 전환하는 중입니다. 잠시 후 다시 시도하세요.",
+  "market.log.runtimeDenied": "확장이 호출 거부",
+  "market.log.runtimeSelected": "대화에 선택됨",
+  "market.log.runtimeCleared": "대화 제한 해제됨",
+  "market.log.runtimeUsed": "확장 기능 사용",
+  "market.log.other": "기타 활동",
   "market.manage": "관리",
   "market.configure": "설정",
   "market.updates": "업데이트 {n}",
@@ -1540,6 +1618,13 @@ export const ko: Messages = {
   "magpie.disconnect": "연결 해제 및 설정 삭제",
   "magpie.last": "마지막 동기화 {at}",
   "magpie.policy": "조직 정책으로 개인 MCP가 꺼졌습니다.",
+  "magpie.agent": "Magpie에서 Kaelvik 관리",
+  "magpie.agentLoaded": "할당된 설정을 불러옴",
+  "magpie.agentScope":
+    "아래 Agent 플러그인을 Magpie에 설치하고 Agents에서 Kaelvik 모델을 고른 뒤 Library에서 리소스를 할당하세요. 지정한 로컬 포트와 Kaelvik에 할당한 항목만 사용합니다. MCP는 Magpie의 MCP Router가 필요합니다. 모드를 바꾸기 전에 연결을 해제하세요.",
+  "magpie.agentError":
+    "관리 설정을 읽을 수 없습니다. 포트, 할당된 모델과 리소스를 확인하세요. MCP는 Kaelvik 전용 로컬 Router만 지원합니다. 개인 모델로 전환하지 않습니다.",
+  "magpie.agentDisconnect": "관리 모드를 바꾸기 전에 연결을 해제하세요.",
   "magpie.scope":
     "로컬 전용입니다. 기존 설정을 유지하고 다음 대화부터 적용합니다. MCP는 전체 라이브러리를 노출하며 매번 확인 후 Magpie가 실행합니다.",
   "magpie.empty": "리소스 없음",
@@ -1558,7 +1643,13 @@ export const ko: Messages = {
   "market.local": "공식 목록에 연결할 수 없어 기본 제공 확장만 표시합니다.",
   "ext.point.sop": "SOP 플로우",
   "ext.point.sop.note":
-    "단계별로 확인하며 실행하는 절차 템플릿을 추가합니다. 확장 포인트는 예약되어 있습니다.",
+    "현재 코어에서 승인된 절차를 참조합니다. 새로운 절차를 만들거나 단계별 권한을 확대하지 않습니다.",
+  "ext.point.hook": "도구 실행 차단",
+  "ext.point.hook.note":
+    "지정된 도구 호출을 실행 전에 거부합니다. 스크립트를 실행하거나 인수를 읽지 않습니다.",
+  "ext.point.subagent": "읽기 전용 전문가",
+  "ext.point.subagent.note":
+    "고정된 지침과 읽기 전용 도구 목록을 가진 전문가를 추가하며 기존 권한을 준수합니다.",
   "market.status.active": "활성화됨",
   "market.status.disabled": "비활성화됨",
   "market.status.blocked": "차단됨",
@@ -1581,6 +1672,7 @@ export const ko: Messages = {
   "market.action.remove": "삭제",
   "market.action.add": "추가",
   "market.updatable": "{v}(으)로 업데이트 가능",
+  "market.card.versions": "설치됨 v{installed} · 카탈로그 v{catalog}",
   "market.sub": "외부 연동, 스킬 및 개인 설정",
   "market.action.rollback": "v{version}(으)로 롤백",
   "market.done.rollback": "재검증 후 v{version} 복원 완료",
@@ -1609,6 +1701,57 @@ export const ko: Messages = {
     "마켓 소스는 조직 정책에서 일괄 관리하며 사용 가능한 확장 유형도 제한되어 있습니다.",
   "market.tab.browse": "둘러보기",
   "market.tab.installed": "설치됨 {n}",
+  "market.tab.author": "제작 및 제출",
+  "market.author.create": "확장 만들기",
+  "market.author.draftHelp":
+    "Skill 초안을 작성하고 권한을 확인한 뒤 소스를 내보냅니다. 현재 프로젝트에는 설치하지 않습니다. 내보낼 때 자체 마켓의 packages 폴더를 선택하세요.",
+  "market.author.draft": "Skill 초안 작성",
+  "market.author.template": "템플릿",
+  "market.author.build": "로컬 서명 절차 보기",
+  "market.author.keyHelp":
+    "제작자 키는 처음 한 번만 만들고 업데이트에는 같은 키를 사용합니다. 개인 키는 사용자 폴더에 저장됩니다. 비공개로 백업하고 업로드하지 마세요.",
+  "market.author.pick": "서명되지 않은 확장 미리 보기",
+  "market.author.local":
+    "extension.json이 있는 로컬 소스 폴더를 선택하세요. 읽기 전용으로 검사하고 진입 파일을 텍스트로 표시합니다. 실행, 설치, 서명 또는 업로드하지 않습니다.",
+  "market.author.check": "폴더 선택 및 검사",
+  "market.author.failed":
+    "검사에 실패했습니다. 폴더, 매니페스트, 진입 파일을 확인하고 다시 시도하세요.",
+  "market.author.valid": "소스 검사 통과, 미서명",
+  "market.author.truncated": "진입 파일의 앞부분만 표시합니다.",
+  "market.author.start": "Kaelvik 소스 저장소 루트에서 CLI 사용",
+  "market.author.types":
+    "skill, theme, hero-card, MCP 도구 참조, 도구 실행 차단, 읽기 전용 전문가, 절차 참조를 만들 수 있습니다. 각 유형은 자체 권한만 선언할 수 있으며 integration은 기본 어댑터 전용입니다.",
+  "market.author.runtimeTypes":
+    "새 실행 유형은 별도의 비공개 또는 미리 보기 마켓에서 사용합니다. 안정 버전 공식 마켓은 기존 유형만 받습니다.",
+  "market.author.reserved": "{type} 유형은 예약되어 있어 미리 보거나 실행할 수 없습니다.",
+  "market.author.publish": "로컬 서명 및 자체 호스팅",
+  "market.submission.title": "공식 마켓에 제출",
+  "market.submission.help":
+    "이 컴퓨터에서 제출 파일을 준비합니다. 업로드, 서명 또는 등록하지 않습니다.",
+  "market.submission.require":
+    "ID는 GitHub사용자이름.확장이름으로 지정하세요(kaelvik은 예약 이름). 안정 버전의 소스 파일만 총 8 MiB까지 받으며 유형에 따라 카탈로그가 정해집니다.",
+  "market.submission.stable": "대상 카탈로그: stable(호환 카탈로그).",
+  "market.submission.runtime":
+    "대상 카탈로그: runtime-v1(신규 클라이언트). 이전 마켓에는 표시되지 않으며 활성화에는 정책이 적용됩니다.",
+  "market.submission.pick": "소스를 선택하고 제출 내용 확인",
+  "market.submission.confirm":
+    "공개할 파일, 권한 및 해시를 확인했고 키나 개인정보가 없는지 검토했습니다.",
+  "market.submission.save": "로컬 제출 파일 저장",
+  "market.submission.saved": "{name} 저장 완료. 전송하지 않았습니다.",
+  "market.submission.next":
+    "공개하려면 GitHub 양식에 버전과 해시를 입력하고 저장한 파일을 직접 첨부하세요. 등록에는 관리자의 검토와 서명이 필요합니다.",
+  "market.submission.form": "공식 제출 양식 열기(GitHub)",
+  "market.submission.denied":
+    "조직에서 관리하거나 비활성화한 마켓에서는 공개 제출 파일을 내보낼 수 없습니다.",
+  "market.submission.changed":
+    "소스가 변경되었거나 미리 보기가 만료되었습니다. 디렉터리를 다시 선택하고 새 해시를 확인하세요.",
+  "market.submission.destination": "소스 디렉터리 밖에서 새 .json 파일을 선택하세요.",
+  "market.submission.failed":
+    "제출 파일을 준비하거나 저장하지 못했습니다. 소스, 파일 이름 및 디렉터리 접근 권한을 확인하세요.",
+  "market.author.sign":
+    "자신의 키로 서명한 마켓을 이용하거나 팀 관리자에게 소스를 전달하세요. 여기서는 업로드하지 않습니다.",
+  "market.author.host":
+    "생성된 index.json과 extensions/를 그대로 호스팅합니다. ‘마켓 소스’에서 인덱스 URL, 키 ID, keys/acme-1.pub의 공개 키를 추가하고 별도 경로로 지문을 확인하세요. 설치에는 조직 정책이 적용됩니다.",
   "market.tab.sources": "마켓 소스",
   "market.search.ph": "이름, 작성자 또는 태그 검색…",
   "market.search.aria": "확장 검색",
@@ -2818,8 +2961,9 @@ export const ko: Messages = {
   "cli.short": "대화가 짧아 압축할 필요가 없습니다.",
   "cli.noCompact": "최근 대화는 모두 원문 유지가 필요해 압축할 부분이 없습니다.",
   "cli.compactDrop": "요약을 만들지 못해 이전 메시지 {count}개가 모델 시야에서 벗어났습니다.\n",
-  "cli.compacted":
-    "이전 메시지 {count}개를 요약으로 압축했습니다. 이후 요청의 토큰 사용이 줄어듭니다.\n",
+  "cli.compacted": "이전 메시지 {count}개를 요약으로 압축했습니다. 원본 대화 기록도 보존됩니다.\n",
+  "cli.compactPartial":
+    "이전 메시지 {count}개를 압축했지만 요약이 불완전합니다. 원본 대화 기록은 보존됩니다.\n",
   "cli.hookRefused": "훅이 거부했습니다: {reason}",
   "cli.costNone": "이 세션에 완료된 요청이 아직 없습니다.",
   "cli.cost":
@@ -3271,8 +3415,10 @@ export const ko: Messages = {
   "ext.perm.uiHomeCard": "홈 페이지에 카드 표시",
   "ext.perm.uiTheme": "인터페이스의 색상, 모서리, 글꼴 변경",
   "ext.perm.agentSkill": "에이전트에 skill 설명 추가",
-  "ext.perm.agentMcp": "외부 MCP 도구 서비스 등록(호출마다 확인 필요)",
-  "ext.perm.agentProcedure": "SOP 플로우 템플릿 추가",
+  "ext.perm.agentMcp": "기존 MCP 서버의 도구 참조(호출마다 승인 필요)",
+  "ext.perm.agentProcedure": "코어에서 승인된 절차 참조",
+  "ext.perm.agentHook": "지정된 도구 호출 거부",
+  "ext.perm.agentSubagent": "읽기 전용 전문가 제공",
   "ext.market.official": "Kaelvik 공식 마켓",
   "rt.memory.heading": "# 프로젝트 컨벤션",
   "rt.verify.noMoreChanges": "에이전트가 더 이상 파일을 수정하지 않았고 검증은 여전히 실패합니다.",
@@ -3305,4 +3451,143 @@ export const ko: Messages = {
     "이 프로젝트는 보안 프로젝트입니다: 조직 내부의 임베딩 모델만 사용할 수 있으며 현재 사용 가능한 것이 없습니다.",
   "srv.restricted.model":
     "이 프로젝트는 보안 프로젝트입니다: 게이트웨이는 조직 내부 모델만 중계하며 현재 사용 가능한 것이 없습니다. 관리자에게 문의하세요.",
+  "market.dev.title": "개발자 모드",
+  "market.dev.help":
+    "이 창에 격리되며 기본적으로 꺼져 있습니다. 실제 도구, 모델, 대화에 접근하지 않습니다.",
+  "market.dev.toggle": "로컬 디버깅 활성화",
+  "market.dev.install": "디버그 설치",
+  "market.dev.installHelp":
+    "소스 디렉터리 또는 제출 JSON을 선택합니다. 매니페스트, 해시 및 진입점을 검증하고 임시 공간에만 설치합니다.",
+  "market.dev.state": "상태",
+  "market.dev.enable": "활성화",
+  "market.dev.disable": "비활성화",
+  "market.dev.loadDir": "디렉터리에서 설치",
+  "market.dev.loadPack": "패키지에서 설치",
+  "market.dev.reload": "다시 로드",
+  "market.dev.save": "로컬 패키지 만들기",
+  "market.dev.clear": "디버그 공간 지우기",
+  "market.dev.valid": "검증 및 디버그 공간에 설치 완료",
+  "market.dev.invalid":
+    "검증 또는 파일 작업에 실패했습니다. 매니페스트, 위치, 버전, 권한을 확인 후 다시 시도하세요.",
+  "market.dev.blocked": "조직 또는 마켓 정책에 따라 로컬 디버깅이 차단되었습니다.",
+  "market.dev.pass": "거부 규칙에 해당하지 않음",
+  "market.dev.deny": "거부 규칙에 해당함",
+  "market.dev.saved": "로컬 패키지가 생성되었습니다. 제출 또는 서명하지 않았습니다.",
+  "market.dev.unsupported": "선택한 디버그 패키지에서는 지원하지 않는 작업입니다.",
+  "market.dev.fixtureOnly": "디버깅 전용",
+  "market.dev.simulate": "Hook 시뮬레이션",
+  "market.dev.simulateHelp":
+    "고정 도구명으로 가상의 before_tool 이벤트를 보냅니다. 실제 거부 판단을 재사용하며 통과는 실제 도구 권한을 뜻하지 않습니다.",
+  "market.dev.tool": "가상 도구",
+  "market.dev.run": "시뮬레이션 실행",
+  "market.dev.trace": "디버그 기록",
+  "market.dev.traceHelp":
+    "최근 50개 작업, 가상 입력, 출력 및 소요 시간. 경로, 원문, 비밀 정보는 기록하지 않으며 끄면 지워집니다.",
+  "ext.perm.horonContext": "Horon 출력 정보를 미리 보고 선택한 텍스트를 대화에 첨부합니다.",
+  "ext.schema.integration": "통합 ID, 어댑터 및 권한이 호스트에 등록된 통합과 일치해야 합니다.",
+  "horon.sync.title": "세션 범위 자동 동기화",
+  "horon.sync.hint":
+    "이 프로젝트에서 선택한 JSON 내보내기 파일 하나만 읽습니다. 승인 시간은 최대 1시간입니다. Horon 실행, 네트워크 접근, 모델 자동 전송은 하지 않습니다.",
+  "horon.sync.pick": "로컬 내보내기 파일 선택",
+  "horon.sync.refresh": "지금 새로 고침",
+  "horon.sync.disconnect": "동기화 및 규칙 해제",
+  "horon.sync.guardActive": "규칙 보호 활성화",
+  "horon.sync.guardHint": "이전에 승인한 거부 범위는 유지됩니다.",
+  "horon.sync.guardStaleTitle": "규칙 재확인 필요(기존 범위는 차단 유지)",
+  "horon.sync.guardStale":
+    "Horon 규칙을 다시 확인해야 합니다. 기존 범위의 도구는 차단됩니다. 확장 마켓의 설치됨 탭에서 다시 승인하거나 명시적으로 해제하세요.",
+  "horon.sync.guardDenied": "승인된 로컬 Horon 규칙이 이 도구를 거부했습니다.",
+  "horon.sync.denied": "연동 또는 정책에서 동기화를 허용하지 않거나 승인 수가 한도에 도달했습니다.",
+  "horon.sync.invalid":
+    "파일이 유효하지 않거나 읽을 수 없거나 지원되지 않습니다. 새 콘텐츠는 모델에 전달되지 않습니다.",
+  "horon.sync.stale": "세션, 승인 또는 파일이 변경되었습니다. 다시 선택하고 확인하세요.",
+  "horon.sync.source": "승인 대상 파일",
+  "horon.sync.preview": "확인 대기 중",
+  "horon.sync.active": "승인 완료, 주기적 동기화(자동 전송 없음)",
+  "horon.sync.rules": "정적 거부 규칙",
+  "horon.sync.version": "규칙 버전",
+  "horon.sync.deny": "거부",
+  "horon.sync.notGrant": "추가 거부 없음(권한 부여 아님)",
+  "horon.sync.ruleWarning":
+    "거부만 추가합니다. 파일, 세션 또는 신뢰 상태가 바뀌면 명시적으로 해제하거나 다시 승인할 때까지 기존 범위의 도구는 차단됩니다.",
+  "horon.sync.memory": "개념 본문",
+  "horon.sync.diagnostic": "과거 진단 결과이며 보기 전용입니다.",
+  "horon.sync.contextWarning":
+    "기본적인 비가역 마스킹을 적용합니다. 직접 첨부하고 전송할 때만 일반 전송 및 DLP 경로를 거칩니다.",
+  "horon.sync.consent": "현재 세션에서 이 파일만 읽고 로컬 캐시에 보관하도록 승인합니다.",
+  "horon.sync.consentRules":
+    "표시된 정적 거부 규칙을 승인하고, 승인 만료 시에도 보수적으로 차단됨을 이해합니다.",
+  "horon.sync.authorize": "동기화 승인",
+  "market.log.syncAuthorized": "동기화 승인됨",
+  "market.log.syncUpdated": "동기화 갱신됨",
+  "market.log.syncStopped": "동기화 해제됨",
+  "market.log.syncDenied": "규칙에 의해 도구 거부됨",
+  "market.log.syncRefused": "동기화 콘텐츠 거부됨",
+  "horon.title": "Horon 출력 가져오기",
+  "horon.hint":
+    "내보낸 Hook JSON 응답 하나를 붙여 넣으세요. Hook을 실행하거나 기억 데이터베이스를 읽지 않습니다. 인용을 첨부하고 메시지를 보내기 전에는 전송되지 않습니다. 외부 데이터는 정책이 아닙니다.",
+  "horon.session": "인용할 대화: {session}",
+  "horon.noSession": "먼저 대화를 여세요.",
+  "horon.output": "Hook 응답 (최대 64 KiB)",
+  "horon.inspect": "출력 미리보기",
+  "horon.diagnostic":
+    "과거 거부 또는 차단이며 진단 전용입니다. 규칙, 권한, 계속 실행 상태는 변경하지 않습니다.",
+  "horon.referenceHint":
+    "모든 텍스트를 검토하세요. 인용은 삭제 가능한 첨부만 추가합니다. 전송할 때 일반 보안 검사가 적용됩니다.",
+  "horon.reference": "현재 초안에 인용",
+  "horon.invalid":
+    "지원하지 않거나 크기를 초과한 응답 또는 사용할 수 없는 통합입니다. 지원되는 Hook JSON 출력 하나(본문 최대 16 KiB)를 사용하세요.",
+  "horon.stale": "통합 또는 대화가 변경되었습니다. 다시 미리 보세요.",
+  "horon.limit": "첨부 공간이 가득 찼습니다. 첨부를 제거한 후 다시 시도하세요.",
+  "horon.remove":
+    "비활성화하거나 제거하면 새로 가져올 수 없습니다. 기존 초안의 인용은 직접 제거하세요.",
+  "market.log.referenced": "컨텍스트 인용 생성",
+  "market.log.diagnosed": "과거 거부 확인",
+  "market.log.discarded": "컨텍스트 미리보기 삭제",
+  "market.dev.sourceError": "소스 읽기 또는 매니페스트 검증 실패",
+  "market.dev.packageError": "패키지 무결성 또는 호환성 검증 실패",
+  "market.dev.destinationError": "저장 위치를 사용할 수 없거나 허용되지 않음",
+  "market.dev.writeError": "쓰기 실패 또는 대상 파일이 이미 존재함",
+  "market.dev.noRule": "이 이벤트에 적용되는 마켓 Hook이 없어 아무것도 실행하지 않았습니다.",
+  "market.dev.simulateAll":
+    "고정된 생명주기 이벤트와 가상 입력을 선택하세요. 마켓 Hook은 before_tool에서만 거부할 수 있으며 다른 이벤트에는 적용 규칙이 없습니다. 구성된 스크립트는 실행하지 않습니다.",
+  "market.dev.event": "가상 이벤트",
+  "market.dev.fixtureError": "도구 오류 시뮬레이션",
+  "market.dev.liveTitle": "실제 Hook 디버깅",
+  "market.dev.liveHelp":
+    "이 창의 현재 대화에 명시적으로 연결한 뒤 대화로 돌아가 정상적으로 작업을 시작하세요. 기존 구성 Hook과 마켓 가드만 관찰하며 선택한 이벤트 실행 경계에서 일시 정지합니다. 권한이 추가되지 않습니다.",
+  "market.dev.liveScope": "프로젝트의 대화를 먼저 열고 개발자 모드로 돌아오세요.",
+  "market.dev.liveOwner": "다른 창에서 이미 이 대화를 디버깅하고 있습니다.",
+  "market.dev.liveAttach": "현재 대화에 연결",
+  "market.dev.liveUpdate": "중단점 업데이트",
+  "market.dev.liveDetach": "연결 해제 및 기록 삭제",
+  "market.dev.liveClear": "완료 기록 삭제",
+  "market.dev.liveAttached": "현재 대화에 연결됨 · 이 창 전용",
+  "market.dev.liveSafety":
+    "중단점은 최대 30초 대기합니다. 시간 초과, 중지, 연결 해제, 대화 전환, 권한 취소 시 해당 실행을 취소합니다. 계속은 원래 승인된 Hook만 재개하며 도구 호출 승인이 아닙니다.",
+  "market.dev.liveWaiting": "실행 일시 정지",
+  "market.dev.liveRemaining": "{n}초 남음",
+  "market.dev.liveContinue": "승인된 실행 계속",
+  "market.dev.liveStop": "이번 실행 중지",
+  "market.dev.liveTrace": "실제 실행 기록",
+  "market.dev.liveEmpty":
+    "아직 Hook 기록이 없습니다. 중단점을 선택하지 않으면 일시 정지 없이 기록만 합니다.",
+  "market.dev.liveMarket": "서명된 마켓 가드",
+  "market.dev.liveConfigured": "구성된 Hook",
+  "market.dev.liveWait": "중단 대기",
+  "market.dev.liveInput": "입력 구조 (원문 없음)",
+  "market.dev.liveOutput": "출력 구조 (원문 없음)",
+  "market.dev.liveReplay": "비식별화 기록 재생",
+  "market.dev.liveReplayOnly": "기록만 재생하며 Hook 또는 도구를 다시 실행하지 않습니다.",
+  "market.dev.status.waiting": "중단점 대기",
+  "market.dev.status.running": "실행 중",
+  "market.dev.status.passed": "통과",
+  "market.dev.status.refused": "거부",
+  "market.dev.status.failed": "실패",
+  "market.dev.status.cancelled": "취소됨",
+  "market.dev.status.timeout": "중단점 시간 초과",
+  "market.dev.status.replayed": "재생됨",
+  "market.dev.workbenchHelp":
+    "개발자 모드는 기본적으로 꺼져 있습니다. 제출 패키지는 격리 공간에만 로드되며 실제 Hook 실행 관찰에는 현재 대화의 별도 연결이 필요합니다. 권한이 확대되지 않습니다.",
+  "market.dev.liveNoUndo": "중지 또는 시간 초과로 이미 발생한 도구의 부작용이 취소되지 않습니다.",
 };

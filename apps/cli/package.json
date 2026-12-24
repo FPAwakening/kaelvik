@@ -1,6 +1,6 @@
 {
   "name": "@kaelvik/cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Kaelvik agent on the command line: same engine, same security core as the desktop app",
   "license": "AGPL-3.0-only",

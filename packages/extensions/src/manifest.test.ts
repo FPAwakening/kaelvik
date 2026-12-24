@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "./json-schema.js";
 import { tokenValueProblem, validateEntry, validateIndex, validateManifest } from "./manifest.js";
+import { evaluateMarketHook, type MarketHookEntry } from "./points.js";
 import { MANIFEST_SCHEMA } from "./schema.js";
 
 const good = {
@@ -22,6 +23,32 @@ const good = {
 };
 
 describe("validateManifest", () => {
+  it("allows only the registered ID, permission and adapter pairing", () => {
+    const h = {
+      ...good,
+      id: "kaelvik.horon-context",
+      type: "integration",
+      permissions: ["integration.horon-context"],
+      entry: "integration.json",
+      files: [{ path: "integration.json", sha256: "a".repeat(64), size: 20 }],
+    };
+    expect(validateManifest(h).ok).toBe(true);
+    expect(validateManifest({ ...h, id: "someone.horon-context" }).ok).toBe(false);
+    expect(validateManifest({ ...h, permissions: ["integration.magpie"] }).ok).toBe(false);
+    expect(
+      validateManifest({ ...h, permissions: ["integration.horon-context", "integration.magpie"] })
+        .ok,
+    ).toBe(false);
+    const paths = new Set(["integration.json"]);
+    expect(validateEntry("integration", '{"adapter":"horon-context"}', paths, h.id).ok).toBe(true);
+    expect(validateEntry("integration", '{"adapter":"magpie"}', paths, h.id).ok).toBe(false);
+    expect(
+      validateEntry("integration", '{"adapter":"horon-context","command":"x"}', paths, h.id).ok,
+    ).toBe(false);
+    expect(validateEntry("integration", '{"adapter":"magpie"}', paths, "kaelvik.magpie").ok).toBe(
+      true,
+    );
+  });
   it("accepts a complete manifest", () => {
     expect(validateManifest(good, "0.0.0")).toEqual({ ok: true, value: good });
   });
@@ -150,13 +177,106 @@ describe("validateEntry", () => {
     expect(tokenValueProblem("}</style>")).toBeDefined();
   });
 
-  it("checks the reserved kinds' shapes", () => {
+  it("accepts declarative runtime entries without executable configuration", () => {
     expect(validateEntry("skill", "# Release\n1. Tag it.", files).ok).toBe(true);
-    expect(validateEntry("mcp", JSON.stringify({ name: "fs", command: "npx fs" }), files).ok).toBe(
+    expect(
+      validateEntry("mcp", JSON.stringify({ serverId: "org-search", tools: ["look_up"] }), files)
+        .ok,
+    ).toBe(true);
+    expect(validateEntry("sop", JSON.stringify({ procedureId: "fix-defect" }), files).ok).toBe(
       true,
     );
-    expect(validateEntry("sop", JSON.stringify({ procedures: [{ id: "x" }] }), files).ok).toBe(
-      false,
+    expect(
+      validateEntry(
+        "hook",
+        JSON.stringify({
+          event: "before_tool",
+          tools: ["file_write"],
+          effect: "deny",
+          reason: "Read only",
+        }),
+        files,
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateEntry(
+        "subagent",
+        JSON.stringify({
+          name: "investigate",
+          description: "Project analyzer",
+          instructions: "Cite lines",
+          tools: ["file_read", "file_search"],
+        }),
+        files,
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("cannot add commands, endpoints, wider workflow permissions, or writable roles", () => {
+    const entries = [
+      ["mcp", { name: "fs", command: "npx fs" }],
+      ["mcp", { serverId: "ok", tools: ["search"], command: "npx fs" }],
+      ["mcp", { serverId: "ok", tools: ["search"], url: "https://example.invalid" }],
+      ["mcp", { serverId: "https://example.invalid", tools: ["search"] }],
+      ["mcp", { serverId: "ok", tools: ["*"] }],
+      ["mcp", { serverId: "ok", tools: ["search", "search"] }],
+      ["sop", { procedureId: "fix-defect", tools: ["shell_run"] }],
+      ["sop", { procedures: [{ id: "x" }] }],
+      ["hook", { event: "before_tool", tools: ["shell_run"], effect: "allow", reason: "anything" }],
+      ["hook", { event: "before_tool", tools: ["file_list"], effect: "deny", reason: " " }],
+      ["hook", { event: "before_tool", tools: ["*"], effect: "deny", reason: "anything" }],
+      [
+        "hook",
+        {
+          event: "before_tool",
+          tools: ["file_list"],
+          effect: "deny",
+          reason: "Rule",
+          command: "echo 1",
+        },
+      ],
+      [
+        "subagent",
+        { name: "a", description: "Analyze", instructions: "Read", tools: ["shell_run"] },
+      ],
+      [
+        "subagent",
+        {
+          name: "a",
+          description: "Analyze",
+          instructions: "Read",
+          tools: ["file_read"],
+          writable: true,
+        },
+      ],
+    ] as const;
+    for (const [type, entry] of entries)
+      expect(validateEntry(type, JSON.stringify(entry), files).ok).toBe(false);
+    for (const property of ["__proto__", "constructor", "toString"]) {
+      expect(validateEntry("sop", `{"procedureId":"fix-defect","${property}":{}}`, files).ok).toBe(
+        false,
+      );
+      expect(
+        validateEntry(
+          "hook",
+          `{"event":"before_tool","tools":["file_list"],"effect":"deny","reason":"Rule","${property}":{}}`,
+          files,
+        ).ok,
+      ).toBe(false);
+    }
+  });
+
+  it("makes a deterministic veto using only the canonical tool name", () => {
+    const rule: MarketHookEntry = {
+      event: "before_tool",
+      tools: ["mcp", "file_delete"],
+      effect: "deny",
+      reason: "review",
+    };
+    expect(evaluateMarketHook(rule, { event: "before_tool", tool: "mcp__server__lookup" })).toBe(
+      "deny",
     );
+    expect(evaluateMarketHook(rule, { event: "before_tool", tool: "file_delete" })).toBe("deny");
+    expect(evaluateMarketHook(rule, { event: "before_tool", tool: "file_read" })).toBe("pass");
   });
 });

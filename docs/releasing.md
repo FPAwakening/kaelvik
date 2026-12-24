@@ -9,6 +9,7 @@
 3. 在 `docs/adr/` 或提交信息里写清本次发布的用户可见变化（仓库没有单独 CHANGELOG，ADR 即记录）。
 4. `pnpm package` —— 产物在 `apps/desktop/release/`：
    - Windows：`Kaelvik-Setup-<version>.exe` + `latest.yml`（未签名）。
+   - macOS：`Kaelvik-<version>-<arch>-mac.dmg`（手动安装）与同名 `.zip`（自动更新），ZIP 的 `.blockmap` 和 `latest-mac.yml` 必须一起发布。打包后使用 `node scripts/verify-mac-update.mjs apps/desktop/release` 验证更新路径、版本、架构和文件摘要；macOS 原生安装、更新与公证需另外在真实 macOS 上验证。离线更新源可用 `node scripts/verify-update-feed.mjs <releaseDir> --mac` 检查下载链路。
    - 有签名证书时先设 `CSC_LINK`（.pfx 路径或 base64）和 `CSC_KEY_PASSWORD`。
 5. 内网离线更新：`node scripts/stage-update.mjs` 把 `latest*.yml`、安装包、`.blockmap` 复制进控制面 `<dataDir>/updates/`；`node scripts/verify-update-feed.mjs` 可在真控制面上验证 feed。已登录的桌面端启动时和每天两次查询、后台下载、退出时安装（`updates.ts`）。更新器只向前走——回滚 = 用更高版本号重发旧 tag，绝不重放旧文件。
 6. `git tag v<version>` 标记发布点。

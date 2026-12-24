@@ -9,7 +9,9 @@ import {
   loadProjectVerify,
   mergeStatus,
   parseLanguageServers,
+  readMemoryRules,
   saveLanguageServers,
+  saveMemoryRules,
 } from "@kaelvik/agent-runtime";
 import { Redactor } from "@kaelvik/protocol";
 import { app, dialog } from "electron";
@@ -109,6 +111,26 @@ export function registerSettingsIpc(host: Host): void {
   }
 
   handle("settings:get", () => host.settingsView());
+  const memoryRoots = () => {
+    const root = ctx().workspace;
+    return root === undefined ? [] : [root, ...host.linked.of(root)];
+  };
+  handle("memory:rules", async () =>
+    readMemoryRules(app.getPath("userData"), memoryRoots()).catch(() =>
+      t("set.memRule.unreadable"),
+    ),
+  );
+  handle("memory:saveRules", async (revision: unknown, draft: unknown) => {
+    try {
+      return await saveMemoryRules(app.getPath("userData"), memoryRoots(), revision, draft);
+    } catch (error) {
+      return t(
+        error instanceof Error && error.message === "stale"
+          ? "set.memRule.stale"
+          : "set.memRule.invalid",
+      );
+    }
+  });
   handle("memory:get", async () => {
     const file = host.userMemoryPath();
     const text = await readFile(file, "utf8").catch(() => "");

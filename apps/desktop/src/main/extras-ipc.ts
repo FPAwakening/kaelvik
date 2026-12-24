@@ -1,23 +1,58 @@
 import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { previewPackageSource } from "@kaelvik/extensions";
 import { app, dialog, shell } from "electron";
+import type { PolicyInfo } from "../shared.js";
 import { importArt, listArt, removeArt } from "./art.js";
 import { ctx, handle } from "./context.js";
+import { registerHoronIpc } from "./horon-ipc.js";
 import { t } from "./i18n.js";
 import { Market } from "./market.js";
+import { registerMarketDev } from "./market-dev-ipc.js";
+import { registerMarketSubmission } from "./market-submission.js";
 import { artDir, auditLog } from "./paths.js";
 
 /** The extension market; its actions go on the record through the project's core. Constructed in `registerExtrasIpc` because `userData` is only final once index.ts has applied `KAELVIK_USER_DATA`. */
 export let market: Market;
 
 /** The market, its artwork store and the in-app audit viewer. */
-export function registerExtrasIpc(): void {
+export function registerExtrasIpc(
+  developmentAllowed: () => boolean,
+  contextPolicy: () => PolicyInfo | undefined,
+): void {
   market = new Market({
     dir: join(app.getPath("userData"), "extensions"),
     appVersion: app.getVersion(),
     auditor: () => ctx().gateway,
   });
   handle("market:state", () => market.state());
+  registerHoronIpc(market, contextPolicy);
+  registerMarketDev(async () => {
+    const rules = await market.state();
+    return developmentAllowed() && !rules.disabled && !rules.managed && rules.types === undefined;
+  });
+  registerMarketSubmission(async () => {
+    const rules = await market.state();
+    return developmentAllowed() && !rules.disabled && !rules.managed && rules.types === undefined;
+  });
+  handle("market:previewSource", async () => {
+    // The renderer cannot supply a path or reopen a previous selection.
+    const shown = ctx().window;
+    if (!shown) return;
+    const picked = await dialog.showOpenDialog(shown, {
+      title: t("market.author.pick"),
+      properties: ["openDirectory"],
+    });
+    const dir = picked.filePaths[0];
+    if (picked.canceled || !dir) return;
+    if (/^[\\/]{2}/.test(dir)) return { error: t("market.author.local") };
+    try {
+      return await previewPackageSource(dir, app.getVersion());
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      return { error: message.replaceAll(dir, ".").slice(0, 1500) };
+    }
+  });
   handle("market:catalog", () => market.catalog());
   handle("market:details", (source: unknown, id: unknown, hash: unknown) =>
     market.details(source, id, hash),

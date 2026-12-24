@@ -15,26 +15,49 @@
 
 旧版客户端遇到未知类型会拒绝整份索引。官方市场将集成源码放在 `integrations/packages/` 下，发布脚本的目标目录为 `integrations/`。根目录的 `index.json` 保留给旧版客户端。扩展包只声明适配器和权限，新增适配器需要同步更新桌面端。
 
+## 个人作者快速开始
+
+桌面「扩展中心 → 创作与投稿」可以直接起草 Skill，预览权限与正文，并导出到自己选择的 `my-market/packages` 目录。已有源码可用「选择目录并校验」：选择包含 `extension.json` 的单个包目录，查看入口文本、清单、兼容性和声明的权限。这个预览不执行内容，不增加信任，不安装，也不会上传。校验成功只代表符合格式和版本要求，不代表指令内容安全或等价。
+
+首次投稿不需要签名密钥，也不需要自己搭建市场。用支持「官方市场投稿」的桌面客户端，或在包含 `scripts/market/community.mjs` 的 Kaelvik 源码根目录运行下面的命令。v0.1.0 不包含新版投稿工具；仅打开在线表单并不会升级本机客户端。源码方式先按仓库要求准备 Node 和 pnpm，运行 `pnpm install --frozen-lockfile`。
+
+将下例的 `acme` 换成自己的 GitHub 用户名（小写）。如果已经从桌面导出了源码，就跳过 `init`。可用类型为 `skill`、`theme`、`hero-card`、`mcp`、`hook`、`subagent`、`sop`。
+
+```text
+pnpm market init my-market/packages/acme.notes --type skill
+pnpm market check my-market/packages/acme.notes
+pnpm market preview my-market/packages/acme.notes
+pnpm market submit my-market/packages/acme.notes acme.notes.submission.json
+```
+
+- `preview` 在一次性的本地配置中试装、加载并重新校验；不会安装到个人桌面。
+- `submit` 只保存本地投稿包，不上传。阅读文件清单及权限，记录输出的 `SHA-256`（包内 `packageDigest`）；它描述审核对象，不是对整个 JSON 附件运行文件哈希得到的值。确认内容可公开后，再按「五、普通作者投稿官方市场」填表。旧客户端只读取兼容目录，新声明类型不要混入旧索引。
+
+如果目的是**发行独立市场**而非官方投稿，再执行：
+
+```text
+pnpm market keygen acme-1
+pnpm market publish my-market --author-key acme-1
+```
+
+- `keygen` 每个作者身份只执行一次。私钥在用户目录的 `.kaelvik/market-keys/`，不会打印或写入市场。应以受保护的方式自行备份。后续更新用相同身份签名，不能用新密钥冒充旧发布者。
+- `publish` 仅在本机生成签名清单、索引和公钥文件。只托管生成的公开文件；不要公开用户目录。消费者在「市场源」添加索引 URL、密钥 ID 和公钥，并经独立渠道核对指纹。这是独立分发路径，不是官方投稿。
+
 ## 一、官方市场（Kaelvik 维护）
 
 官方市场在公开仓库 `FPAwakening/kaelvik-market` 的 `main` 分支，客户端内置源指向它的 raw 地址。
 
-### 发布或更新一个扩展
+### 维护者在审核后构建目录
+
+普通作者先按「五、普通作者投稿官方市场」准备材料。官方目录不能通过把新文件夹放进 `packages/` 直接上架：内置包必须在维护者控制的政策名单内，社区包必须有与完整源码对应的审核记录。对社区包的任何改动都需要按新摘要重新审核；不要直接改已签名的目录。版本必须递增。
+
+在信任的离线工作副本，使用维护者保管的密钥文件；只把**文件路径**传给构建命令，不将密钥内容写入命令历史、终端或仓库：
 
 ```bash
-git clone https://github.com/FPAwakening/kaelvik-market.git
-cd kaelvik-market
-# 1. 把扩展源放进 packages/<id>/：extension.json（清单可编辑部分）+ 入口文件 + 资源
-#    更新已有扩展：改文件，version 递增（semver）
-# 2. 签名发布（私钥从保管处取出，用完即弃；任何仓库里都不放私钥）
-KAELVIK_MARKET_KEY=<64 位十六进制私钥> node <主仓>/scripts/market/publish.mjs .
-# 3. 提交推送
-git add -A && git commit -m "market: <说明>" && git push
+KAELVIK_MARKET_KEY_FILE=/protected/market-signing.key node <主仓>/scripts/market/publish.mjs <市场工作副本>
 ```
 
-`publish.mjs` 做的事：对 `packages/` 下每个扩展逐文件哈希 → 生成 manifest → Ed25519 签名 → 原子重写 `extensions/`、`index.json`、`schemas/`、`keys/`（只含公钥）。
-
-注意：`.gitattributes` 必须是 `* -text`——换行转换会改变文件字节，客户端按字节验哈希，差一个字节就校验失败。市场分支/仓库已带好这个文件，不要删。
+构建会复核当前审核记录，按内容生成签名清单、静态扩展包、索引、schema 及公钥。构建本身不会推送；检查本地差异后由有权限的维护者决定是否对外发布。保留市场的 `.gitattributes`（`* -text`），否则换行转换会破坏摘要。
 
 ### 签名密钥
 
@@ -71,6 +94,13 @@ git add -A && git commit -m "market: <说明>" && git push
 - **撤销持久**：撤销公钥后依赖它的扩展立即不可运行或回滚，跨重启保持；信任变更全部进审计链。
 - **回滚重验证**：回滚上一版本重新走完整签名验证，不是简单换文件。
 
-## 五、投稿官方市场（规划）
+## 五、普通作者投稿官方市场
 
-社区投稿流程待建：fork → 放扩展源 → PR → CI 机械校验（清单合法、无伪装二进制、大小上限、许可证字段）→ **人工语义审核**（skill 类扩展是给 agent 的指令，机械检查不够）→ 合并后维护者签名发布。在此之前，想分发的扩展走第三方市场路径。
+**准备不是发布。** 投稿包是包含源码的 JSON，不是已签名的安装包。先确认你有权公开全部文件；不要附私钥、真实客户数据、账号配置或整份项目。手动公开之后，文件可能被他人复制。无需向维护者交出自己的签名密钥。
+
+1. 在单独目录准备扩展源。用桌面示例起草 Skill 时，可展开「名称、作者和版本」填写扩展 ID 后再导出，无需手改文件；已有源码则检查 `extension.json`。ID 使用小写的 `你的 GitHub 用户名.扩展名`。`kaelvik` 为保留命名空间。只接收稳定的 `x.y.z` 版本，每包源码最多 8 MiB。Skill、主题和工作台卡片走兼容目录 `stable`；声明式 MCP、Hook、子代理和工作流程走独立新版目录 `runtime-v1/`。源类型确定目录，作者不能覆盖；集成适配器不接受普通投稿。
+2. 进入「扩展中心 → 创作与投稿 → 官方市场投稿」，选择源码。预览会列出 ID、版本、类型、目标目录、权限、完整文件清单与 SHA-256。逐一查看源文件，确认可以公开后，另存到源码目录外的**新** JSON 文件。源码在预览后改动时必须重新核对；组织接管或市场禁用时不可通过桌面导出公开投稿。
+3. 也可在主仓根目录运行 `pnpm market submit my-market/packages/acme.notes acme.notes.submission.json`。桌面与 CLI 生成相同格式，均不上传。在[官方开发者入口](https://market.kaelvik.com/developers/)打开[投稿表单](https://github.com/FPAwakening/kaelvik-market/issues/new?template=extension-submission.yml)，填写用途、许可、ID、版本、权限和摘要，自行附上投稿包或其不可变引用。没有可公开的真实作品时，只做本地演练，不发送测试工单。
+4. 维护者核对投稿人的账号与命名空间并在隔离目录中检查完整包、差异和用途。机器校验不代表内容安全；涉及模型指令的扩展仍需人工阅读。新的文件、权限或版本意味着新的摘要，需要重新审核。维护者只对与审核记录一致的字节离线签名，随后发布对应静态市场产物。客户端照常执行来源、签名、策略和版本校验。审核的通过与市场已发布是两个不同状态。
+
+维护命令和通过/拒绝状态见[官方市场仓库](https://github.com/FPAwakening/kaelvik-market)中的维护指南。未经发布的本地改动不会改变线上市场。

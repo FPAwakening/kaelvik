@@ -270,7 +270,16 @@ pub enum Verified {
 }
 
 /// The kinds of extension a policy may allow.
-pub const EXTENSION_TYPES: [&str; 6] = ["hero-card", "theme", "skill", "mcp", "sop", "integration"];
+pub const EXTENSION_TYPES: [&str; 8] = [
+    "hero-card",
+    "theme",
+    "skill",
+    "mcp",
+    "sop",
+    "integration",
+    "hook",
+    "subagent",
+];
 
 /// A command the organization runs at a moment in the agent's work.
 #[derive(Clone)]
@@ -1135,7 +1144,7 @@ pub mod tests {
         let ruled = with(json!({
             "disabled": false,
             "sources": [{ "id": "intranet", "name": "内网", "url": "https://mirror.corp/index.json", "keys": { "corp": key }, "extra": 1 }],
-            "types": ["theme", "theme","integration"],
+            "types": ["theme", "theme","integration","hook","subagent","mcp","sop"],
             "unknown": true
         }));
         let described = into_bundle(check(&ruled, &sign(&ruled), 1_000))
@@ -1145,7 +1154,7 @@ pub mod tests {
             described["extensions"],
             json!({
                 "sources": [{ "id": "intranet", "name": "内网", "url": "https://mirror.corp/index.json", "keys": { "corp": key } }],
-                "types": ["theme","integration"]
+                "types": ["theme","integration","hook","subagent","mcp","sop"]
             })
         );
         let off = with(json!({ "disabled": true }));

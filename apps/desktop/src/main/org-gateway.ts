@@ -250,7 +250,15 @@ export function createOrgGateway(host: OrgGatewayHost) {
   function clientFor(
     profile: Pick<
       ModelProfile,
-      "baseUrl" | "model" | "apiKey" | "effort" | "protocol" | "maxOutputTokens" | "vision" | "name"
+      | "baseUrl"
+      | "model"
+      | "apiKey"
+      | "effort"
+      | "protocol"
+      | "maxOutputTokens"
+      | "vision"
+      | "name"
+      | "transport"
     >,
   ): ModelClient {
     const limit =
@@ -274,7 +282,7 @@ export function createOrgGateway(host: OrgGatewayHost) {
       ...(profile.effort ? { effort: profile.effort } : {}),
       ...limit,
       vision: profile.vision === true,
-      fetch,
+      fetch: profile.transport ?? fetch,
       headers: { authorization: `Bearer ${profile.apiKey}` },
     };
     const client =

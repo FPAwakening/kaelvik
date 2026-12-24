@@ -16,15 +16,22 @@ import {
   readPackageSource,
   resolveSources,
   sha256Hex,
+  submissionChannel,
   validateUnsignedManifest,
 } from "../../packages/extensions/dist/index.js";
+import { createAuthorKey } from "./author-keys.mjs";
 import { publish } from "./publish.mjs";
 
 const usage = `Local only. No network, upload, desktop install or permanent trust changes.
   pnpm market init <new-folder> [--id publisher.slug] [--name ...] [--author ...]
-                   [--type skill|theme|hero-card] [--description ...]
+                   [--type skill|theme|hero-card|mcp|hook|subagent|sop] [--description ...]
   pnpm market check <folder>      Validate source without signing or writing a package.
+  pnpm market submit <folder> <new-submission.json>
+      Prepare a local attachment for a maintainer to review. No network or signing.
   pnpm market preview <folder>    Rehearse signing, install and load in a disposable profile.
+  pnpm market keygen <key-id>     Create a publisher identity once in your private home folder.
+  pnpm market publish <market> --author-key <key-id>
+      Build locally with that identity. Nothing is uploaded.
   pnpm market publish <market> --key-id publisher-key [--name ...]
       Build signed files under <market> from <market>/packages/*.
       Set KAELVIK_MARKET_KEY_FILE outside the checkout; never commit a private key.
@@ -52,8 +59,31 @@ function template(type, slug, description) {
         }),
         "dot.png": PIXEL_PNG,
       };
+    case "mcp":
+      return { "mcp.json": json({ serverId: "configured-server-id", tools: ["search"] }) };
+    case "hook":
+      return {
+        "hook.json": json({
+          event: "before_tool",
+          tools: ["file_delete"],
+          effect: "deny",
+          reason: "Review file removal separately.",
+        }),
+      };
+    case "subagent":
+      return {
+        "agent.json": json({
+          name: slug,
+          description: description,
+          instructions:
+            "Investigate project files and return findings supported by file paths and line numbers.",
+          tools: ["file_read", "file_list", "file_search"],
+        }),
+      };
+    case "sop":
+      return { "procedure.json": json({ procedureId: "fix-defect" }) };
     default:
-      throw new Error("--type must be skill, theme or hero-card");
+      throw new Error("--type must be skill, theme, hero-card, mcp, hook, subagent or sop");
   }
 }
 
@@ -168,6 +198,16 @@ async function main([command, ...args]) {
     return console.log(usage);
   }
   if (command === "publish") return publish(args);
+  if (command === "submit") {
+    if (args.length !== 2) throw new Error(usage);
+    const { prepareSubmission } = await import("./community.mjs");
+    const bundle = await prepareSubmission(resolve(args[0]), resolve(args[1]));
+    console.log(
+      `Prepared ${bundle.id}@${bundle.version}\nCatalog: ${submissionChannel(bundle.type)}\nSHA-256: ${bundle.packageDigest}\nNo files were uploaded.`,
+    );
+    return;
+  }
+  if (command === "keygen" && args.length === 1) return createAuthorKey(args[0]);
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,

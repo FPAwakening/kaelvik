@@ -75,6 +75,12 @@ import { t } from "./i18n.js";
 import { installLegacyEnvAliases } from "./legacy-env.js";
 import { LinkedDirs } from "./linked.js";
 import { Magpie } from "./magpie.js";
+import {
+  mcpAvailable,
+  referenceMetadata,
+  selectedMcp,
+  validMarketProcedure,
+} from "./market-runtime.js";
 import { createMcpServers } from "./mcp-servers.js";
 import { registerMeetingIpc } from "./meeting-ipc.js";
 import { hasMeetingPlan } from "./meeting-turn.js";
@@ -275,13 +281,18 @@ function flowPrompt(c: Conversation): string {
 /** Puts the conversation's security core into the mode its flow describes. A step's tools are the core's decision. */
 async function applyFlow(c: Conversation): Promise<void> {
   c.step = undefined;
+  if (c.marketProcedure && !(await validMarketProcedure(market, c, policy()))) {
+    c.flow = { ...FREE, mode: "plan" };
+    await c.core.setMode("plan");
+    return;
+  }
   if (c.flow.mode === "sop") {
     try {
       c.step = await c.core.enterStep(c.flow.procedure, c.flow.step);
       return;
     } catch {
       // The procedure is not in the policy in force (any more): fall back to acting freely.
-      c.flow = { ...FREE };
+      c.flow = c.marketProcedure ? { ...FREE, mode: "plan" } : { ...FREE };
     }
   }
   await c.core.setMode(c.flow.mode === "plan" ? "plan" : "agent");
@@ -475,7 +486,7 @@ function info(): AppInfo {
             cacheWritePrice,
           }),
         )
-      : [...settings.view().models, ...settings.integrated].map(
+      : [...(settings.agentModelOnly ? [] : settings.view().models), ...settings.integrated].map(
           ({ id, name, inputPrice, outputPrice, cacheReadPrice, cacheWritePrice }) => ({
             id,
             name,
@@ -1116,6 +1127,13 @@ async function createConversation(
     deferredTools: replayedTools(from?.messages ?? []),
     title: from?.title ?? "",
   };
+  const selectedProcedure = await market.runtimeSelection(c.project, id, "sop");
+  if (selectedProcedure) {
+    c.marketProcedure = selectedProcedure;
+    // Existing conversation flows do not persist their approved step.
+    // Reopening a market workflow requires the person to choose it again.
+    c.flow = { ...FREE, mode: "plan" };
+  }
   // Working again: what was kept of it while closed would only go stale.
   forgetCached(id);
   c.core = startCore(c.root, (request, signal) => askUser(c, request, signal), c.project);
@@ -1564,9 +1582,110 @@ registerMeetingIpc(host, model);
 registerSettingsIpc(host);
 registerWorkspaceIpc(host);
 registerPanelIpc(settings);
-registerExtrasIpc();
+registerExtrasIpc(
+  () => !account.state.available && !policy().signed && !policy().managed,
+  () => {
+    const current = policy();
+    return account.state.available && !current.signed ? undefined : current;
+  },
+);
+handle("market:mcpReferences", async () => {
+  const here = ctx();
+  const core = here.gateway;
+  const project = here.workspace;
+  const rules = policy();
+  if (!core || !project || rules.degraded || rules.project?.role === "none") return [];
+  if (rules.managed && !rules.signed) return [];
+  if (
+    rules.signed &&
+    (rules.extensions?.disabled ||
+      !rules.extensions?.sources ||
+      !rules.extensions.types?.includes("mcp"))
+  )
+    return [];
+  // Only clients already known to the current project. Never lazily start a
+  // signed-policy connector for this read-only authoring view.
+  const clients = permittedClients(project, false);
+  const configured = rules.signed
+    ? (rules.mcpServers ?? []).map(({ name }) => ({ name, id: `org-${name}` }))
+    : [
+        ...settings
+          .mcpServers()
+          .filter((server) => server.enabled)
+          .map(({ id, name }) => ({ id, name })),
+        ...(market.magpie?.servers ?? []).map(({ id, name }) => ({ id, name })),
+      ];
+  const unique = [...new Map(configured.map((entry) => [entry.id, entry])).values()];
+  const result = await referenceMetadata(unique, clients, (names) => core.hostTools(names)).catch(
+    () => [],
+  );
+  if (here.gateway !== core || here.workspace !== project || policy() !== rules) return [];
+  return result;
+});
+handle("market:runtimeSelection", async (session: unknown) => {
+  const c = ctx().active;
+  if (!c || c.id !== session) return null;
+  const { selected, entry } = await selectedMcp(market, c, policy());
+  return selected === null
+    ? null
+    : {
+        id: selected.id,
+        active:
+          entry !== undefined && mcpAvailable(entry.content, permittedClients(c.project, false)),
+      };
+});
+handle("market:useRuntime", async (id: unknown, session: unknown) => {
+  const c = ctx().active;
+  if (!c || c.id !== session) return { ok: false, code: "no-session" };
+  if (c.running || c.runtimeChanging || c.rewinding) return { ok: false, code: "busy" };
+  c.runtimeChanging = true;
+  try {
+    await c.boot;
+    const still = () => ctx().active === c && !c.running && !c.rewinding;
+    if (!still()) return { ok: false, code: "busy" };
+    if (id === null) {
+      await market.saveRuntimeSelection(c.project, c.id, "mcp", null);
+      await c.core.recordExtension("mcp-selection", "runtimeCleared", "").catch(() => undefined);
+      return { ok: true };
+    }
+    if (typeof id !== "string") return { ok: false, code: "inactive" };
+    const mcp = (await market.activeRuntime("mcp", policy())).find((item) => item.id === id);
+    if (mcp) {
+      if (!still()) return { ok: false, code: "busy" };
+      if (!mcpAvailable(mcp.content, permittedClients(c.project, false))) {
+        return { ok: false, code: "unavailable" };
+      }
+      await market.saveRuntimeSelection(c.project, c.id, "mcp", { id: mcp.id, digest: mcp.digest });
+      await market.runtimeEvent(mcp, "runtimeSelected", "mcp", c.core).catch(() => undefined);
+      return { ok: true };
+    }
+    const sop = (await market.activeRuntime("sop", policy())).find((item) => item.id === id);
+    if (!sop) return { ok: false, code: "inactive" };
+    const corePolicy = await c.core.policy();
+    if (!still()) return { ok: false, code: "busy" };
+    if (!corePolicy.procedures.some((item) => item.id === sop.content.procedureId)) {
+      return { ok: false, code: "unavailable" };
+    }
+    const identity = { id: sop.id, digest: sop.digest };
+    await market.saveRuntimeSelection(c.project, c.id, "sop", identity);
+    c.marketProcedure = identity;
+    c.pendingFlow = undefined;
+    c.flow = { mode: "sop", procedure: sop.content.procedureId, step: 0 };
+    await applyFlow(c);
+    if (!c.step) return { ok: false, code: "unavailable" };
+    await market.runtimeEvent(sop, "runtimeSelected", "sop", c.core).catch(() => undefined);
+    return { ok: true };
+  } finally {
+    delete c.runtimeChanging;
+  }
+});
 const magpie = new Magpie({
   settings,
+  pluginFile: join(
+    app.isPackaged ? process.resourcesPath : app.getAppPath(),
+    "magpie",
+    "kaelvik.agent.js",
+  ),
   market,
   signed: () => policy().signed,
   status: () => personalMcpEntry("kaelvik.magpie")?.status,

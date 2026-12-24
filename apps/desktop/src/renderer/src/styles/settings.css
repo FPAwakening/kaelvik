@@ -363,3 +363,36 @@
   font: inherit;
   line-height: 1.6;
 }
+
+[data-memory-rules] > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+[data-memory-rules] > p {
+  margin: 10px 0;
+  line-height: 1.6;
+}
+[data-memory-rules] fieldset {
+  min-inline-size: 0;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+[data-memory-rule] > label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-memory-rule] input[type="checkbox"] {
+  inline-size: 16px;
+  block-size: 16px;
+  padding: 0;
+}
+[data-memory-rule] > .sub {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+[data-memory-rule] > .btn {
+  justify-self: end;
+}

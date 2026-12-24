@@ -71,12 +71,14 @@
   accent-color: var(--accent);
 }
 .notice {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--danger);
   font-size: 12px;
 }
 .notice.quiet {
   color: var(--muted);
-  white-space: pre-line;
+  white-space: pre-wrap;
 }
 .notice-detail summary {
   cursor: pointer;

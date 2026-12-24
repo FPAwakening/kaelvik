@@ -186,6 +186,35 @@ describe("MCP", () => {
     expect(recorded).toEqual(["mcp__My_Server__echo asked", "mcp__My_Server__echo refused"]);
   });
 
+  it("rechecks a selected tool after approval and refuses a normalized name collision", async () => {
+    const { client } = await setup(true);
+    let allowed = true;
+    const recorded: string[] = [];
+    const tools = withMcp(inner, {
+      clients: () => [client],
+      filter: async () => (_client, tool) => allowed && tool.name === "echo",
+      approve: async () => {
+        allowed = false;
+        return true;
+      },
+      record: (_tool, _target, decision) => recorded.push(decision),
+    });
+    expect((await tools.list()).map((tool) => tool.name)).toEqual([
+      "file_read",
+      "mcp__My_Server__echo",
+    ]);
+    const request = { id: "1", name: "mcp__My_Server__echo", arguments: { text: "hi" } };
+    expect((await tools.invoke(request, signal)).isError).toBe(true);
+    expect(recorded).toEqual(["asked", "refused"]);
+    allowed = true;
+    const echo = client.tools.find((tool) => tool.name === "echo");
+    if (!echo) throw new Error("No echo tool");
+    client.tools = [...client.tools, { ...echo }];
+    expect((await tools.list()).map((tool) => tool.name)).toEqual(["file_read"]);
+    expect((await tools.invoke(request, signal)).isError).toBe(true);
+    expect(recorded).toEqual(["asked", "refused"]);
+  });
+
   it("treats a refusal with a reason as a refusal and tells the agent why", async () => {
     const { tools, recorded } = await setup({ approved: false, reason: "别查这个工单" });
     const outcome = await tools.invoke(

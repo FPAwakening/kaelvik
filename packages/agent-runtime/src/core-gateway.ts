@@ -320,7 +320,10 @@ export class CoreGateway implements ToolGateway {
     return this.#child.pid;
   }
 
+  readonly workspaceRoots: readonly string[];
+
   constructor(options: CoreGatewayOptions) {
+    this.workspaceRoots = [options.workspace, ...(options.extraRoots ?? [])];
     const args = ["--workspace", options.workspace];
     for (const root of options.extraRoots ?? []) {
       args.push("--extra-root", root);
@@ -757,6 +760,10 @@ export class CoreGateway implements ToolGateway {
   async setNetworkAllowance(hosts: string[]): Promise<void> {
     await this.#request("network.allow", { hosts });
     this.#keep("network.allow", { hosts });
+  }
+
+  async recordMemoryVeto(rule: string | undefined): Promise<void> {
+    await this.#request("memory.veto", rule === undefined ? {} : { rule });
   }
 
   /** Records a request the host made on the agent's behalf. */

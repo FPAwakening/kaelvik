@@ -129,14 +129,17 @@ function walk(
       errors.push(`${path}: allows at most ${schema.maxProperties} properties`);
     }
     for (const name of schema.required ?? []) {
-      if (!(name in record)) errors.push(`${path}: missing required property "${name}"`);
+      if (!Object.hasOwn(record, name)) errors.push(`${path}: missing required property "${name}"`);
     }
     for (const key of keys) {
       const child = `${path}.${key}`;
       if (schema.propertyNames !== undefined) {
         walk(schema.propertyNames, key, `${child} (name)`, root, errors);
       }
-      const known = schema.properties?.[key];
+      const known =
+        schema.properties !== undefined && Object.hasOwn(schema.properties, key)
+          ? schema.properties[key]
+          : undefined;
       if (known !== undefined) {
         walk(known, record[key], child, root, errors);
       } else if (schema.additionalProperties === false) {

@@ -3,6 +3,7 @@ import type { Browser, CoreGateway, StepInfo, SubagentView } from "@kaelvik/agen
 import type { Message } from "@kaelvik/engine";
 import { type BrowserWindow, type IpcMainInvokeEvent, ipcMain } from "electron";
 import type { Attachment, FlowState, SessionEvent } from "../shared.js";
+import type { RuntimeIdentity } from "./market.js";
 import type { StoredSession } from "./sessions.js";
 import type { Worktree } from "./worktrees.js";
 
@@ -46,6 +47,9 @@ export interface Conversation {
   flow: { mode: FlowState["mode"]; procedure: string; step: number };
   /** The step in force, as the security core described it when it was entered. */
   step: StepInfo | undefined;
+  /** A market entry only selects a core-known procedure; its verified identity is pinned until completion. */
+  marketProcedure?: RuntimeIdentity;
+  runtimeChanging?: boolean;
   /** The saved conversation `history` belongs to; created on the first message. */
   session: StoredSession | undefined;
   /** How many of its messages are already stored. */

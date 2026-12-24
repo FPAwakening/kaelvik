@@ -201,7 +201,17 @@ export function sandbox(files = {}, { fresh = false } = {}) {
 export const keyring = process.platform === "linux" ? ["--password-store=basic"] : [];
 
 /** Starts the app on `box` talking to `model`, and returns the means to drive its window. */
-export async function launch(box, model, extraEnv = {}, { mockCsvSave = false } = {}) {
+export async function launch(
+  box,
+  model,
+  extraEnv = {},
+  {
+    mockCsvSave = false,
+    mockMarketAuthor = false,
+    mockMarketDev = false,
+    mockHoronSync = false,
+  } = {},
+) {
   const port = await freePort();
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
@@ -214,7 +224,15 @@ export async function launch(box, model, extraEnv = {}, { mockCsvSave = false } 
   // An overlapping Windows window must not suspend the test renderer between inputs.
   if (process.platform === "win32") flags.push("--disable-backgrounding-occluded-windows");
   // Only this test entry substitutes the native dialog. Packaged builds always run unchanged.
-  const entry = mockCsvSave ? join(desktop, "e2e", "fixtures", "csv-save.mjs") : ".";
+  const entry = mockHoronSync
+    ? join(desktop, "e2e", "fixtures", "horon-sync.mjs")
+    : mockMarketDev
+      ? join(desktop, "e2e", "fixtures", "market-dev.mjs")
+      : mockMarketAuthor
+        ? join(desktop, "e2e", "fixtures", "market-author.mjs")
+        : mockCsvSave
+          ? join(desktop, "e2e", "fixtures", "csv-save.mjs")
+          : ".";
   const [program, args] =
     packaged === undefined
       ? [electron, [...flags, entry, box.workspace]]

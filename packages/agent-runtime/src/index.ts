@@ -31,6 +31,7 @@ export {
   formatResult,
   withCodeSearch,
 } from "./code-search.js";
+export { inspectContext } from "./context-inspect.js";
 export {
   CONVENTION_FILES,
   loadConventions,
@@ -115,6 +116,19 @@ export {
   unpackWork,
 } from "./handoff.js";
 export {
+  describeHookInput,
+  HOOK_EVENTS,
+  type HookDebugInput,
+  type HookDebugObserver,
+  type HookDebugOutput,
+  HookDebugRegistry,
+  type HookDebugScope,
+  type HookDebugState,
+  type HookDebugTarget,
+  type HookDebugTrace,
+  type HookTraceStatus,
+} from "./hook-debug.js";
+export {
   type Hook,
   type HookEvent,
   type HookInput,
@@ -123,6 +137,8 @@ export {
   runEventHooks,
   withHooks,
 } from "./hooks.js";
+export * from "./horon-context.js";
+export * from "./horon-rules.js";
 export {
   KB_SEARCH_TOOL,
   type KbOptions,
@@ -159,6 +175,13 @@ export {
   withMcp,
 } from "./mcp.js";
 export { REMEMBER_TOOL, withMemory } from "./memory.js";
+export {
+  type MemoryRule,
+  type MemoryRulesView,
+  memoryGate,
+  readMemoryRules,
+  saveMemoryRules,
+} from "./memory-rules.js";
 export { Outbox, OutboxRefused } from "./outbox.js";
 export {
   type EnvironmentContext,

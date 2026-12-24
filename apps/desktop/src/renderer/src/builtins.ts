@@ -8,6 +8,7 @@ export interface Builtin {
 export const BUILTINS: readonly Builtin[] = [
   { name: "clear" },
   { name: "compact" },
+  { name: "context" },
   { name: "model" },
   { name: "plan" },
   { name: "undo" },
@@ -21,6 +22,7 @@ export const BUILTINS: readonly Builtin[] = [
 export const BUILTIN_DESC: Record<string, MessageKey> = {
   clear: "builtin.clear.desc",
   compact: "builtin.compact.desc",
+  context: "ctxArchive.desc",
   model: "builtin.model.desc",
   plan: "builtin.plan.desc",
   undo: "builtin.undo.desc",
@@ -47,7 +49,11 @@ export function parseBuiltin(
   const match = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
   if (match === null) return undefined;
   const name = (match[1] ?? "").toLowerCase();
-  if (custom.has(name) || !BUILTINS.some((command) => command.name === name)) return undefined;
+  if (
+    (custom.has(name) && name !== "context") ||
+    !BUILTINS.some((command) => command.name === name)
+  )
+    return undefined;
   return { name, args: (match[2] ?? "").trim() };
 }
 

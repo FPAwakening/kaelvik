@@ -99,6 +99,8 @@ export function Session({
   onNewSession,
 }: Props) {
   const t = useT();
+  const visibleSession = useRef(sessionId);
+  visibleSession.current = loading ? undefined : sessionId;
   const [state, dispatch] = useReducer(reduce, initial, (messages): State => {
     // The last reply's input size is how full the window was when it answered.
     const last = messages.findLast((message) => message.role === "assistant");
@@ -240,7 +242,12 @@ export function Session({
   const [prompts, setPrompts] = useState<{ name: string; description: string }[]>([]);
   const typingCommand = /^\/[\w-]*$/.test(draft);
   useEffect(() => {
-    if (typingCommand) void window.kaelvik.commands().then(setPrompts);
+    if (typingCommand)
+      void window.kaelvik
+        .commands()
+        .then((rows) =>
+          setPrompts(rows.filter((command) => command.name.toLowerCase() !== "context")),
+        );
   }, [typingCommand]);
   const customNames = new Set(prompts.map((command) => command.name.toLowerCase()));
   const suggested = typingCommand
@@ -511,6 +518,22 @@ export function Session({
           void window.kaelvik.compact().then((result) => say(result.message));
         }
         break;
+      case "context": {
+        if (!sessionId || loading) {
+          say(t("ctxArchive.none"));
+          break;
+        }
+        const id = sessionId;
+        void window.kaelvik
+          .inspectContext(id, command.args)
+          .then((result) => {
+            if (visibleSession.current === id) say(result ?? t("main.session.readFail"));
+          })
+          .catch(() => {
+            if (visibleSession.current === id) say(t("main.session.readFail"));
+          });
+        break;
+      }
       case "model": {
         if (info.viaGateway && info.models.length <= 1) {
           say(

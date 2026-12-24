@@ -2,6 +2,7 @@ import type { Message } from "@kaelvik/engine";
 import { localText } from "@kaelvik/extensions/local";
 import { LOCALE_NAMES, LOCALES } from "@kaelvik/i18n";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { MAX_ATTACHMENTS } from "../../attachment-limits.js";
 import {
   type ActiveExtensions,
   type AppInfo,
@@ -16,7 +17,7 @@ import {
 } from "../../shared.js";
 import { AccountCard, AppBar } from "./AppChrome.js";
 import { ContextActions } from "./context-actions.js";
-import { discardDrafts } from "./drafts.js";
+import { discardDrafts, draftsFor } from "./drafts.js";
 import { Home, Options } from "./Home.js";
 import { Icon } from "./Icon.js";
 import { Insights } from "./Insights.js";
@@ -1009,7 +1010,25 @@ export function App() {
           />
         )}
         {view === "market" && (
-          <Market onChanged={() => void window.kaelvik.activeExtensions().then(setExtensions)} />
+          <Market
+            sessionId={activeSessionId}
+            sessionLabel={sessions.find((item) => item.id === activeSessionId)?.title}
+            onOpenSession={(id) => void openSession(id)}
+            onHoronReference={(id, item) => {
+              if (!info.workspace || id !== activeSessionId) return false;
+              const draft = draftsFor(info.workspace, id);
+              const held = draft.message().attached;
+              if (held.length >= MAX_ATTACHMENTS) return false;
+              let name = item.name;
+              let n = 2;
+              while (held.some((attachment) => attachment.name === name))
+                name = `${item.name} (${n++})`;
+              draft.setAttached([...held, { ...item, name }]);
+              open("session");
+              return true;
+            }}
+            onChanged={() => void window.kaelvik.activeExtensions().then(setExtensions)}
+          />
         )}
         {view === "home" && (
           <Home

@@ -394,6 +394,46 @@ describe("kaelvik on the command line", () => {
     expect(err).toContain("✗");
   }, 90_000);
 
+  it("refuses a command before approval for a confirmed personal memory rule", async () => {
+    const home = mkdtempSync(join(tmpdir(), "kaelvik-cli-rules-"));
+    try {
+      writeFileSync(
+        join(home, "memory-guard.json"),
+        JSON.stringify({
+          version: 1,
+          scope: "user",
+          rules: [
+            {
+              id: "r-reviewed",
+              enabled: true,
+              tool: "shell_run",
+              equals: "node a.js",
+              reason: "local-only-explanation",
+            },
+          ],
+        }),
+      );
+      const result = await run(["-p", "跑一下 a.js", "--ask"], "y\n", { KAELVIK_HOME: home });
+      expect(result.code).toBe(0);
+      expect(result.err).not.toContain("需要批准");
+      expect(result.out + result.err).toContain("r-reviewed");
+      expect(result.out + result.err).not.toContain("local-only-explanation");
+      const audit = readFileSync(join(home, "audit.jsonl"), "utf8");
+      expect(
+        audit
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line)),
+      ).toContainEqual(
+        expect.objectContaining({ tool: "memory_guard", target: "r-reviewed", decision: "denied" }),
+      );
+      expect(audit).not.toContain("local-only-explanation");
+      expect(audit).not.toContain('"tool":"shell_run"');
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 90_000);
+
   it("auto-approves confined commands by default and still audits them", async () => {
     const home = mkdtempSync(join(tmpdir(), "kaelvik-cli-home-"));
     try {
@@ -528,6 +568,46 @@ describe("kaelvik on the command line", () => {
       const second = await run(["-p", "你好", "--resume"], undefined, env);
       expect(second.code).toBe(0);
       expect(second.err).toMatch(/已接上次的对话（4 条消息）/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("inspects the active archived result locally without contacting the model", async () => {
+    const home = mkdtempSync(join(tmpdir(), "kaelvik-context-inspection-"));
+    try {
+      const calls = seen.length;
+      saveSession(sessionPath(home, dir), dir, [
+        { role: "user", content: "Check the inventory." },
+        {
+          role: "assistant",
+          content: [
+            { type: "tool_call", name: "file_read", id: "a", arguments: { path: "inventory.txt" } },
+          ],
+          stopReason: "tool_calls",
+          usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 },
+        },
+        {
+          role: "tool",
+          toolCallId: "a",
+          toolName: "file_read",
+          isError: false,
+          content: `${"a".repeat(40001)}original-inventory-tail`,
+        },
+      ]);
+      const compacted = await run(["--resume"], "/compact\n/exit\n", { KAELVIK_HOME: home });
+      expect(compacted.code).toBe(0);
+      expect(seen).toHaveLength(calls + 1);
+      const result = await run(
+        ["--resume"],
+        "/context\n/context 2 40001\n/clear\n/context 2 40001\n/exit\n",
+        { KAELVIK_HOME: home },
+      );
+      expect(result.code).toBe(0);
+      expect(result.err).toContain("original-inventory-tail");
+      expect(result.err).toContain("上次压缩");
+      expect(result.err.match(/original-inventory-tail/g)).toHaveLength(1);
+      expect(seen).toHaveLength(calls + 1);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

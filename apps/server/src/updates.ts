@@ -7,7 +7,7 @@ import { ApiError } from "./errors.js";
 export const UPDATES_ROOT = Symbol("updates root");
 
 /** One file in the feed: a plain name, never a path. Spaces are fine — electron-builder puts them in `Kaelvik Setup x.y.z.exe` — slashes never. */
-const NAME = /^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,200}$/;
+const NAME = /^[a-zA-Z0-9][a-zA-Z0-9._+ -]{0,200}$/;
 
 const TYPES: Record<string, string> = {
   ".yml": "text/yaml",

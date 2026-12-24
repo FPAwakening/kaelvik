@@ -71,7 +71,9 @@ export function MagpiePanel({ changed }: { changed: () => void }) {
         : view.mcp === "failed"
           ? t("magpie.failed")
           : view.mcp === "off"
-            ? ""
+            ? options.agent
+              ? t("magpie.empty")
+              : ""
             : t("magpie.wait");
   const row = (
     key: Exclude<keyof MagpieOptions, "port">,
@@ -83,11 +85,20 @@ export function MagpiePanel({ changed }: { changed: () => void }) {
         <input
           type="checkbox"
           data-option={key}
-          disabled={busy || (key === "mcp" && view.managed)}
-          checked={options[key]}
+          disabled={
+            busy ||
+            (key === "models" && options.agent) ||
+            (key === "mcp" && view.managed) ||
+            (key === "agent" && (view.managed || view.connected || !!view.failure))
+          }
+          checked={options[key] ?? false}
           onChange={(e) => {
             setNotice(undefined);
-            setOptions({ ...options, [key]: e.target.checked });
+            setOptions({
+              ...options,
+              ...(key === "agent" ? { models: true, mcp: false, auto: false } : {}),
+              [key]: e.target.checked,
+            });
           }}
         />
         {label}
@@ -136,7 +147,7 @@ export function MagpiePanel({ changed }: { changed: () => void }) {
         <button
           type="button"
           className="btn mp-detect"
-          disabled={busy}
+          disabled={busy || options.agent}
           onClick={() => void run("detect")}
         >
           {t("magpie.detect")}
@@ -145,12 +156,18 @@ export function MagpiePanel({ changed }: { changed: () => void }) {
           {view.failure
             ? t("market.log.failed")
             : view.connected
-              ? `${t("magpie.connected")} · ${view.version}`
+              ? view.options.agent
+                ? t("magpie.agentLoaded")
+                : `${t("magpie.connected")} · ${view.version}`
               : t("magpie.idle")}
         </span>
       </div>
-      <p className="sub">{t("magpie.scope")}</p>
+      <p className="sub">{t(options.agent ? "magpie.agentScope" : "magpie.scope")}</p>
+      {options.agent && view.pluginFile && (
+        <code className="mp-plugin-path">magpie plugin add "{view.pluginFile}"</code>
+      )}
       <div className="mp-options">
+        {row("agent", t("magpie.agent"))}
         {row("models", t("magpie.models"), view.models)}
         {row("skills", t("magpie.skills"), view.skills)}
         {row(
@@ -159,7 +176,7 @@ export function MagpiePanel({ changed }: { changed: () => void }) {
           view.instructions ? t("magpie.ready") : t("magpie.empty"),
         )}
         {row("mcp", "MCP Router", view.managed ? t("magpie.policy") : mcp)}
-        {row("auto", t("magpie.auto"))}
+        {!options.agent && row("auto", t("magpie.auto"))}
       </div>
       {view.managed && <p className="sub">{t("magpie.policy")}</p>}
       {dirty && !notice && <span className="sub">{t("magpie.scopeChanged")}</span>}

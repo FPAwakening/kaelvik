@@ -4,8 +4,7 @@ import type { ExtensionManifest, HeroCardContent, ThemeContent } from "./manifes
 /**
  * Where an extension plugs in. Every point is declarative: the host reads the
  * package's data and renders it with its own code, so installing an extension
- * never runs code from the market. Points marked unavailable accept packages
- * (so markets can list them) but do not use them yet.
+ * never runs code from the market.
  */
 export interface ExtensionPointInfo {
   type: ExtensionType;
@@ -18,9 +17,11 @@ export const EXTENSION_POINTS: Record<ExtensionType, ExtensionPointInfo> = {
   "hero-card": { type: "hero-card", available: true },
   theme: { type: "theme", available: true },
   skill: { type: "skill", available: true },
-  mcp: { type: "mcp", available: false },
+  mcp: { type: "mcp", available: true },
   integration: { type: "integration", available: true },
-  sop: { type: "sop", available: false },
+  sop: { type: "sop", available: true },
+  hook: { type: "hook", available: true },
+  subagent: { type: "subagent", available: true },
 };
 
 /** What an active extension hands its point: its manifest, its parsed entry and a verified reader for its files. */
@@ -40,17 +41,40 @@ export interface ExtensionPoint<T, R> {
 export type HeroCardContribution = Contribution<HeroCardContent>;
 export type ThemeContribution = Contribution<ThemeContent>;
 
-/** Reserved shapes for the points that are not active yet. */
 export interface SkillContribution {
   name: string;
   description: string;
   body: string;
 }
-export interface McpContribution {
-  name: string;
-  command: string;
-  description?: string;
+export interface McpReferenceEntry {
+  serverId: string;
+  tools: string[];
 }
-export interface SopContribution {
-  procedures: unknown[];
+export interface ProcedureReferenceEntry {
+  procedureId: string;
+}
+
+export interface MarketHookEntry {
+  event: "before_tool";
+  tools: string[];
+  effect: "deny";
+  reason: string;
+}
+
+export interface ReadOnlyAgentEntry {
+  name: string;
+  description: string;
+  instructions: string;
+  tools: string[];
+}
+
+/** The same decision is used for live calls and synthetic developer fixtures. */
+export function evaluateMarketHook(
+  entry: MarketHookEntry,
+  event: { event: "before_tool"; tool: string },
+): "deny" | "pass" {
+  const tool = event.tool.startsWith("mcp__") ? "mcp" : event.tool;
+  return entry.event === event.event && entry.effect === "deny" && entry.tools.includes(tool)
+    ? "deny"
+    : "pass";
 }

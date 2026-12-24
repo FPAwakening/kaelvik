@@ -23,6 +23,64 @@
   border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
   color: var(--danger);
 }
+.market-author,
+.market-author .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.market-author .card {
+  padding: 16px;
+  min-height: 0;
+  margin: 0;
+}
+.market-author .btn {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+}
+.market-author pre {
+  padding: 10px;
+  background: var(--bg);
+  border-radius: var(--radius-s);
+  white-space: pre-wrap;
+  user-select: text;
+}
+.market-author h2,
+.market-author p {
+  margin: 0;
+}
+.market-author-draft,
+.market-author-draft label,
+.market-author-steps[open] > * + * {
+  display: grid;
+  gap: 5px;
+}
+.market-author-draft {
+  gap: 12px;
+}
+.market-author-steps summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.market-author-steps[open] > * + * {
+  margin-top: 9px;
+}
+.market-author-draft input,
+.market-author-draft textarea,
+.market-author-steps select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
 .market-tabs {
   display: flex;
   gap: 4px;
@@ -314,6 +372,110 @@
   margin-bottom: 10px;
   color: var(--text);
 }
+.market-dev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.market-dev-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.market-dev-loaded,
+.market-dev-log {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  overflow-wrap: anywhere;
+}
+.market-dev-loaded {
+  margin-top: 12px;
+}
+.market-dev-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-block: 8px;
+}
+.market-dev-result {
+  font-weight: 600;
+  grid-column: 1 / -1;
+}
+.market-dev-log[data-result="deny"] .market-dev-result,
+.market-dev-log[data-result="invalid"] .market-dev-result {
+  color: var(--danger);
+}
+.market-dev-log[data-result="pass"] .market-dev-result,
+.market-dev-log[data-result="valid"] .market-dev-result {
+  color: var(--ok);
+}
+.market-dev-actions select {
+  max-width: 100%;
+}
+.market-dev-breakpoints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-block: 12px;
+}
+.market-dev-breakpoints label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.market-dev-paused {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-block: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-s);
+}
+.market-dev-live-row {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  margin-block: 8px;
+}
+.market-dev-live-row summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.market-dev-live-row[data-status="waiting"] summary {
+  color: var(--warn);
+}
+.market-dev-live-row[data-status="timeout"] summary,
+.market-dev-live-row[data-status="cancelled"] summary,
+.market-dev-live-row[data-status="failed"] summary,
+.market-dev-live-row[data-status="refused"] summary {
+  color: var(--danger);
+}
+.market-dev-live-row[data-status="passed"] summary {
+  color: var(--ok);
+}
+.market-dev-live-data {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.market-dev-live-data pre {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.market-dev-live-data button {
+  justify-self: start;
+}
+@media (max-width: 650px) {
+  .market-dev-log {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .market-activity b {
   overflow-wrap: anywhere;
   flex: 1 1 130px;
@@ -392,4 +554,59 @@
     display: flex;
     flex-wrap: wrap;
   }
+}
+.mp-plugin-path {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.horon-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+.horon-panel :is(h3, p, pre) {
+  margin: 0;
+}
+.horon-panel .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.horon-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.horon-panel [data-horon-preview] {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.market-runtime-card {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.market-runtime-card > .btn {
+  justify-self: start;
+}
+.horon-panel textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--mono);
+}
+.horon-panel pre {
+  max-height: 230px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+  padding: 12px;
+  border-radius: var(--radius-s);
 }

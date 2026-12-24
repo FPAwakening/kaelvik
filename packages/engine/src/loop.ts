@@ -3,7 +3,8 @@ import {
   type Checkpoint,
   type ContextOptions,
   compact,
-  needsCompaction,
+  estimateTokens,
+  prepareView,
 } from "./context.js";
 import { ModelError } from "./errors.js";
 import { DEFAULT_REPEAT_LIMITS, type RepeatLimits, RepeatWatch, repeatNotice } from "./repeats.js";
@@ -258,6 +259,7 @@ export async function* runAgent(options: RunOptions): AsyncGenerator<AgentEvent,
       | undefined;
     let attempt = 0;
     let compactedForOverflow = false;
+    let reducedForOverflow = false;
     while (finish === undefined) {
       text = "";
       calls.length = 0;
@@ -265,17 +267,30 @@ export async function* runAgent(options: RunOptions): AsyncGenerator<AgentEvent,
       // only the generation this attempt listens on can cut it short.
       const steered = options.interrupt?.signal;
       const operation = composing(signal, steered);
-      const compactNow = async () => {
+      const compactNow = async (overflow = false) => {
         if (options.context === undefined) return undefined;
         const before = checkpoint?.upTo ?? 0;
+        // A provider refusal is stronger evidence than our estimate. Keeping a
+        // fraction of the estimated current view forces a real change on retry.
+        const sizing = overflow
+          ? {
+              ...options.context,
+              keepTokens: Math.min(
+                options.context.keepTokens ?? options.context.maxInputTokens * 0.3,
+                Math.floor(estimateTokens(buildView(transcript, checkpoint)) / 2),
+              ),
+            }
+          : options.context;
         await options.beforeCompaction?.(signal).catch(() => undefined);
         const result = await compact(
           options.summaryModel ?? model,
           transcript,
           checkpoint,
-          options.context,
+          sizing,
           signal,
+          options.system,
         );
+        if (result.checkpoint.upTo <= before) return undefined;
         checkpoint = result.checkpoint;
         return { summarized: checkpoint.upTo - before, fallback: result.fallback };
       };
@@ -292,16 +307,15 @@ export async function* runAgent(options: RunOptions): AsyncGenerator<AgentEvent,
             definition.deferred !== true &&
             (definition.requiresVision !== true || model.vision !== false),
         );
-        let view = buildView(transcript, checkpoint, options.context);
-        if (
-          options.context !== undefined &&
-          needsCompaction(view, options.system, options.context, checkpoint)
-        ) {
+        const prepared = prepareView(transcript, checkpoint, options.context, options.system);
+        let view = prepared.view;
+        checkpoint = prepared.checkpoint;
+        if (prepared.overBudget) {
           const moved = await compactNow();
           if (moved !== undefined) {
             yield { type: "compaction", ...moved };
           }
-          view = buildView(transcript, checkpoint, options.context);
+          view = buildView(transcript, checkpoint);
         }
         const request = { system: options.system, messages: view, tools: definitions };
         for await (const event of model.stream(request, operation.signal)) {
@@ -340,11 +354,28 @@ export async function* runAgent(options: RunOptions): AsyncGenerator<AgentEvent,
           options.context !== undefined &&
           !compactedForOverflow
         ) {
+          if (!reducedForOverflow) {
+            reducedForOverflow = true;
+            const retryView = prepareView(
+              transcript,
+              checkpoint,
+              options.context,
+              options.system,
+              true,
+            );
+            if (retryView.checkpoint !== checkpoint) {
+              checkpoint = retryView.checkpoint;
+              continue;
+            }
+          }
           compactedForOverflow = true;
           try {
-            const moved = await compactNow();
+            const moved = await compactNow(true);
             if (moved !== undefined) {
               yield { type: "compaction", ...moved };
+            } else {
+              yield end("error", describe(error));
+              return;
             }
           } catch (compactionError) {
             if (signal.aborted) {
@@ -364,6 +395,7 @@ export async function* runAgent(options: RunOptions): AsyncGenerator<AgentEvent,
             model = next;
             attempt = 0;
             compactedForOverflow = false;
+            reducedForOverflow = false;
             yield { type: "model_fallback", model: next.name ?? "backup" };
             continue;
           }

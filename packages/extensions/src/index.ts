@@ -9,4 +9,6 @@ export * from "./schema.js";
 export * from "./semver.js";
 export * from "./signing.js";
 export * from "./sources.js";
+export * from "./submission-channel.js";
+export * from "./submission-check.js";
 export * from "./text.js";
