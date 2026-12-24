@@ -1,0 +1,43 @@
+.gc-history-modal {
+  width: min(760px, calc(100% - 24px));
+}
+.gc-history-body,
+.gc-history-results {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.gc-history-body p {
+  margin: 0;
+}
+.gc-history-form {
+  display: flex;
+  gap: 8px;
+}
+.gc-history-form input {
+  flex: 1;
+}
+.group-chat .gc-history-hit {
+  display: grid;
+  justify-content: stretch;
+  align-items: start;
+  text-align: left;
+  gap: 5px;
+  width: 100%;
+}
+.gc-history-hit span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gc-history-location {
+  display: grid;
+  gap: 6px;
+}
+.gc-history-location small {
+  color: var(--muted);
+}
+.group-chat .gc-history-target {
+  box-shadow: inset 3px 0 0 var(--accent);
+  border-color: var(--accent);
+  background: var(--gc-tint);
+}

@@ -20,7 +20,32 @@ import type {
   PolicyDlp,
   ProtectedPath,
 } from "@kaelvik/protocol";
-import type { Meeting, MeetingContext, MeetingRequest, MeetingView } from "./meetings.js";
+import type { GroupAuditPage } from "./group-audit-types.js";
+import type {
+  GroupHeader,
+  GroupHistoryContext,
+  GroupHistoryLocation,
+  GroupHistoryPage,
+  GroupHistoryRequest,
+} from "./group-history.js";
+import type {
+  Group,
+  GroupAction,
+  GroupDraft,
+  GroupExecutionTarget,
+  GroupPreview,
+  GroupRecommendation,
+  GroupRequest,
+  GroupView,
+} from "./groups.js";
+import type {
+  GroupMeetingLink,
+  GroupMeetingReturn,
+  Meeting,
+  MeetingContext,
+  MeetingRequest,
+  MeetingView,
+} from "./meetings.js";
 import type { SkillDraft, SkillExport } from "./skill-source.js";
 
 /** Which slice of recorded usage a total covers. */
@@ -1049,6 +1074,42 @@ export interface Bridge {
   takeoverRunnerTask(id: string): Promise<{ ok: boolean; message: string; id?: string }>;
   /** The project's meetings (ADR 0138), with the models and target a follow-up can use. */
   meetingView(project: string): Promise<MeetingView>;
+  meetingGroupPreview(project: string, group: string, topic: string): Promise<string>;
+  meetingGroupLinks(project: string, group: string): Promise<GroupMeetingLink[]>;
+  meetingGroupMinutesPreview(
+    project: string,
+    meeting: string,
+    revision: number,
+    edited?: string,
+  ): Promise<string>;
+  meetingGroupReturn(
+    project: string,
+    meeting: string,
+    revision: number,
+    edited: string,
+  ): Promise<GroupMeetingReturn>;
+  groupView(project: string): Promise<GroupView>;
+  groupHeaders(project: string): Promise<GroupHeader[]>;
+  groupHistory(project: string, request: GroupHistoryRequest): Promise<GroupHistoryPage>;
+  groupHistoryContext(
+    project: string,
+    location: GroupHistoryLocation,
+  ): Promise<GroupHistoryContext>;
+  groupAudit(
+    project: string,
+    group: string,
+    before?: number,
+    limit?: number,
+  ): Promise<GroupAuditPage>;
+  groupPreview(
+    project: string,
+    id: string,
+    action: Extract<GroupAction, { type: "send" }>,
+  ): Promise<GroupPreview>;
+  group(request: GroupRequest): Promise<Group>;
+  groupRecommend(project: string, draft: GroupDraft): Promise<GroupRecommendation>;
+  groupTarget(project: string, groupId: string, taskId: string): Promise<GroupExecutionTarget>;
+  groupExcerpt(project: string, sessionId: string): Promise<MeetingContext>;
   /** A masked excerpt of one conversation, for the person to check before a meeting gets it. */
   meetingContext(project: string, id: string): Promise<MeetingContext>;
   /** Applies one change to a meeting. Rejects when it was made against an older revision. */

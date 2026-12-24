@@ -8,6 +8,11 @@ export function sealPlaintext(): void {
   plaintext = true;
 }
 
+/** Only the existing unpackaged Linux test entry enables the fixed test key. */
+export function usesPlaintextTestKey(): boolean {
+  return !app.isPackaged && plaintext;
+}
+
 /** Whether Chromium's own wrapping key has reached the disk ("Local State" → os_crypt). */
 async function wrapperKeyOnDisk(): Promise<boolean> {
   try {

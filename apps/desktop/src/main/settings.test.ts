@@ -46,6 +46,30 @@ describe("SettingsStore", () => {
     expect(second.view().models.map((model) => model.name)).toEqual(["Strong"]);
   });
 
+  it("keeps an unsaved environment model identity across starts, without binding credentials or silently switching endpoints", async () => {
+    const path = file();
+    const first = new SettingsStore(path, sealer);
+    await first.load(fast);
+    const id = first.profile("main")?.id;
+    expect(id).toBeTruthy();
+    const reopened = new SettingsStore(path, sealer);
+    await reopened.load({
+      ...fast,
+      baseUrl: fast.baseUrl.replace(/\/+$/, ""),
+      name: "Different label",
+      apiKey: "rotated",
+    });
+    expect(reopened.profile("main")?.id).toBe(id);
+    expect(reopened.profile("main")?.apiKey).toBe("rotated");
+    const changed = new SettingsStore(path, sealer);
+    await changed.load({ ...fast, model: "other-model" });
+    expect(changed.profile("main")?.id).not.toBe(id);
+    await changed.load({ ...fast, baseUrl: strong.baseUrl });
+    expect(changed.profile("main")?.id).not.toBe(id);
+    await changed.load({ ...fast, protocol: "anthropic" });
+    expect(changed.profile("main")?.id).not.toBe(id);
+  });
+
   it("never shows keys to the interface and does not leave them readable on disk", async () => {
     const path = file();
     const store = new SettingsStore(path, sealer);

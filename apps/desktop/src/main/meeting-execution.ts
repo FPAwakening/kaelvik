@@ -10,11 +10,12 @@ import { subagentLimit } from "./subagent-prefs.js";
 
 export class MeetingExecutionError extends Error {}
 
-interface ExecutionRequest extends Omit<MeetingTurn, "end"> {
+export interface ExecutionRequest extends Omit<MeetingTurn, "end"> {
   sessionId?: string;
   text: string;
   branch: boolean;
   project: string;
+  group?: boolean;
 }
 
 export interface ExecutionUpdate {
@@ -164,7 +165,9 @@ async function dispatch(
   const turn: MeetingTurn = {
     mode: request.mode,
     taskId: request.taskId,
-    ...(request.modelId && (request.mode === "plan" || request.mode === "execute")
+    ...(request.group ? { group: true } : {}),
+    ...(request.tokenLimit !== undefined ? { tokenLimit: request.tokenLimit } : {}),
+    ...(request.modelId && (request.group || request.mode === "plan" || request.mode === "execute")
       ? { modelId: request.modelId }
       : {}),
   };
@@ -199,13 +202,13 @@ async function dispatch(
 export function startMeetingExecution(
   host: Host,
   request: ExecutionRequest,
-  done: (update: ExecutionUpdate) => void,
-  assertScope?: () => void,
+  done: (update: ExecutionUpdate) => unknown,
+  assertScope?: () => void | Promise<void>,
 ): Promise<{ sessionId: string }> {
   return host.serially(() =>
     runForProject(request.project, async () => {
       const { project, mode, sessionId } = request;
-      assertScope?.();
+      await assertScope?.();
       if (!project || project !== ctx().workspace)
         throw new MeetingExecutionError(t("meeting.run.project"));
       if (
@@ -223,6 +226,25 @@ export function startMeetingExecution(
         throw new MeetingExecutionError(t("meeting.denied"));
       if (!host.model()) throw new MeetingExecutionError(t("meeting.denied"));
       const child = mode === "read" || mode === "write";
+      if (
+        (mode === "write" || mode === "execute") &&
+        [...active.values()].some(
+          (item) => item.project === project && (item.mode === "write" || item.mode === "execute"),
+        )
+      )
+        throw new MeetingExecutionError(t("meeting.run.busy"));
+      if (request.group && (mode === "write" || mode === "execute")) {
+        if (
+          host.policy().degraded ||
+          [...host.live.values()].some((c) => c.project === project && c.running)
+        )
+          throw new MeetingExecutionError(t("meeting.run.busy"));
+      }
+      if (request.group && sessionId) {
+        const sessions = await ctx().gateway?.listSessions();
+        if (!sessions || sessions.some((entry) => entry.id === sessionId))
+          throw new MeetingExecutionError(t("meeting.stale"));
+      }
       if (child) {
         if (mode === "write" && !host.subagentPrefs.value.writable)
           throw new MeetingExecutionError(t("meeting.run.disabled"));
@@ -269,7 +291,7 @@ export function startMeetingExecution(
           if (!(await c.core.hostTools([tool], true)).includes(tool))
             throw new MeetingExecutionError(t("meeting.run.denied"));
         }
-        assertScope?.();
+        await assertScope?.();
       } catch (error) {
         if (c) await host.retire(c).catch(() => undefined);
         if (tree) await host.worktrees.remove(tree).catch(() => undefined);
@@ -282,4 +304,13 @@ export function startMeetingExecution(
       return { sessionId: c.id };
     }),
   );
+}
+
+/** Cancels only one task started through this execution channel. */
+export function abortMeetingExecution(host: Host, project: string, sessionId: string): boolean {
+  if (active.get(sessionId)?.project !== project) return false;
+  const c = host.live.get(sessionId);
+  if (!c || c.project !== project || !c.running) return false;
+  c.running.abort();
+  return true;
 }

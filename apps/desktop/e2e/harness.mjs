@@ -19,6 +19,7 @@ import { createServer as createSocket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fixtureRequestMetrics } from "./fixture-metrics.mjs";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const electron = createRequire(join(desktop, "package.json"))("electron");
@@ -57,6 +58,7 @@ export async function startModel(reply) {
       );
       return;
     }
+    const metrics = fixtureRequestMetrics(response);
     let raw = "";
     for await (const chunk of request) raw += chunk;
     const body = JSON.parse(raw);
@@ -75,7 +77,10 @@ export async function startModel(reply) {
       return;
     }
     response.writeHead(200, { "content-type": "text/event-stream" });
-    const send = (data) => response.write(`data: ${JSON.stringify(data)}\n\n`);
+    const send = (data) => {
+      metrics.firstEvent();
+      return response.write(`data: ${JSON.stringify(data)}\n\n`);
+    };
     if (turn.thinking) {
       send({ choices: [{ delta: { reasoning_content: turn.thinking } }] });
     }
@@ -113,6 +118,7 @@ export async function startModel(reply) {
         },
       ],
     });
+    metrics.usage(100, 10);
     send({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } });
     response.end("data: [DONE]\n\n");
   });
@@ -125,7 +131,16 @@ export async function startModel(reply) {
 }
 
 /** The pages of the sidebar, in order, as the tests name them. */
-const NAV = ["工作台", "会话", "多模型会议", "扩展中心", "定时任务", "用量洞察", "设置"];
+const NAV = {
+  工作台: "home",
+  会话: "session",
+  多模型会议: "meetings",
+  群聊: "groups",
+  扩展中心: "market",
+  定时任务: "schedules",
+  用量洞察: "insights",
+  设置: "settings",
+};
 
 /** The usual two-step script: what to do first, then what to say once the tools have answered. */
 export function steps(...turns) {
@@ -556,8 +571,8 @@ export async function launch(
     /** Opens a page by the text of its entry in the side navigation. */
     async open(label) {
       await ev(
-        // By its place when the interface is not in Chinese: the tests name pages in Chinese.
-        `(() => { const all = [...document.querySelectorAll(".nav button")]; (all.find((b) => b.textContent.includes(${JSON.stringify(label)})) ?? all[${NAV.indexOf(label)}]).click(); })()`,
+        // The stable page identity does not depend on the current language or item position.
+        `(() => { const all = [...document.querySelectorAll(".nav button")]; (all.find((b) => b.textContent.includes(${JSON.stringify(label)})) ?? all.find((b) => b.dataset.nav === ${JSON.stringify(NAV[label])})).click(); })()`,
       );
       await sleep(300);
     },

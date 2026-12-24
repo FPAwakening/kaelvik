@@ -79,6 +79,7 @@ export interface Intervention {
   skipped: string[];
 }
 export interface Meeting extends MeetingDraft {
+  groupLink?: { group: string; topic: string; returned?: string };
   /** The discussion starts by itself once the main model has arranged the roles. */
   direct?: boolean;
   interventions?: Intervention[];
@@ -137,7 +138,26 @@ export type MeetingAction =
   | { type: "dispatch"; task: string; target: MeetingTarget }
   | { type: "accept"; task: string }
   | { type: "delete" };
-export type MeetingRequest = MeetingAction & { project: string; id: string; revision: number };
+export type MeetingRequest = MeetingAction & {
+  project: string;
+  id: string;
+  revision: number;
+  /** Only accepted when creating a new meeting from an explicitly confirmed group excerpt. */
+  groupSource?: { group: string; topic: string };
+};
+export interface GroupMeetingReturn {
+  group: string;
+  topic: string;
+  message: string;
+  already: boolean;
+}
+export interface GroupMeetingLink {
+  id: string;
+  title: string;
+  topic: string;
+  status: Meeting["status"];
+  returned?: string;
+}
 
 /** An excerpt of a conversation, masked, for the person to check before a meeting sees it. */
 export interface MeetingContext {

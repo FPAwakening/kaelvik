@@ -3,6 +3,7 @@ import { localText } from "@kaelvik/extensions/local";
 import { LOCALE_NAMES, LOCALES } from "@kaelvik/i18n";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { MAX_ATTACHMENTS } from "../../attachment-limits.js";
+import type { GroupHeader } from "../../group-history.js";
 import {
   type ActiveExtensions,
   type AppInfo,
@@ -18,6 +19,7 @@ import {
 import { AccountCard, AppBar } from "./AppChrome.js";
 import { ContextActions } from "./context-actions.js";
 import { discardDrafts, draftsFor } from "./drafts.js";
+import { GroupChat } from "./GroupChat.js";
 import { Home, Options } from "./Home.js";
 import { Icon } from "./Icon.js";
 import { Insights } from "./Insights.js";
@@ -35,7 +37,15 @@ import { SessionList } from "./SessionList.js";
 import { SETTING_GROUPS, Settings } from "./Settings.js";
 import { Backdrop, menuSpot, RowMenu, type Spot } from "./ui.js";
 
-type View = "home" | "session" | "settings" | "market" | "insights" | "schedules" | "meetings";
+type View =
+  | "home"
+  | "session"
+  | "settings"
+  | "market"
+  | "insights"
+  | "schedules"
+  | "meetings"
+  | "groups";
 
 const NO_STATS: Stats = {
   usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 },
@@ -114,6 +124,20 @@ export function App() {
   const [earlier, setEarlier] = useState(0);
   const [activeSessionId, setActiveSessionId] = useState<string>();
   const [meetingSource, setMeetingSource] = useState<string>();
+  const [meetingId, setMeetingId] = useState<string>();
+  const [groupSelected, setGroupSelected] = useState<string>();
+  const [groupAnchor, setGroupAnchor] = useState<string>();
+  const [groupRows, setGroupRows] = useState<{ scope: string; groups: GroupHeader[] }>({
+    scope: "",
+    groups: [],
+  });
+  const [groupIncoming, setGroupIncoming] = useState<string>();
+  const [groupMeeting, setGroupMeeting] = useState<{
+    group: string;
+    topic: string;
+    text: string;
+    project: string;
+  }>();
   /** The meetings page was opened to discuss that conversation, not to go back to its meeting. */
   const [discuss, setDiscuss] = useState(false);
   const [linkedSession, setLinkedSession] = useState<string>();
@@ -121,6 +145,42 @@ export function App() {
   const [handoff, setHandoff] = useState<{ id: number; text: string }>();
 
   const [auth, setAuth] = useState<AuthState>({ available: false });
+  const [authRevision, setAuthRevision] = useState(0);
+  const groupScope = JSON.stringify([
+    info.workspace,
+    auth.user?.login,
+    auth.available,
+    authRevision,
+  ]);
+  const currentGroupScope = useRef(groupScope);
+  currentGroupScope.current = groupScope;
+  useEffect(() => {
+    const project = info.workspace;
+    const scope = groupScope;
+    let active = true;
+    setGroupRows({ scope, groups: [] });
+    setGroupSelected(undefined);
+    setGroupAnchor(undefined);
+    setGroupIncoming(undefined);
+    setGroupMeeting(undefined);
+    setMeetingId(undefined);
+    if (!project) return;
+    const load = () =>
+      void window.kaelvik.groupHeaders(project).then(
+        (value) => {
+          if (active) setGroupRows({ scope, groups: value });
+        },
+        () => {
+          if (active) setGroupRows({ scope, groups: [] });
+        },
+      );
+    load();
+    const timer = setInterval(load, 1500);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [info.workspace, groupScope]);
   /** Every remembered project with its latest conversations: the sidebar tree and the switcher. */
   const [overview, setOverview] = useState<ProjectOverview[]>([]);
   /** The project switcher, either picking a project to open or one to start a fresh conversation in. */
@@ -187,7 +247,10 @@ export function App() {
         reveal.current(event.project, event.session, event.fresh === true);
       if (event.type === "info") setInfo(event.info);
       if (event.type === "auth" || event.type === "update") {
-        if (event.type === "auth") setAuth(event.state);
+        if (event.type === "auth") {
+          setAuth(event.state);
+          setAuthRevision((v) => v + 1);
+        }
         // Signing in or out can change which model is used and how it is reached.
         void window.kaelvik.info().then(setInfo);
       }
@@ -196,6 +259,10 @@ export function App() {
   }, [refreshStats]);
 
   const open = (next: View, fromSession?: string, discuss = false) => {
+    if (next !== "groups") setGroupIncoming(undefined);
+    setGroupAnchor(undefined);
+    if (next === "meetings") setGroupMeeting(undefined);
+    setMeetingId(undefined);
     setMeetingSource(fromSession);
     setDiscuss(discuss);
     setView(next);
@@ -475,6 +542,35 @@ export function App() {
       run: () => open("meetings"),
     },
     {
+      id: "groups",
+      group: t("app.pal.ops"),
+      label: t("group.ui.create"),
+      words: t("group.ui.search"),
+      run: () => {
+        setGroupSelected(undefined);
+        open("groups");
+      },
+    },
+    {
+      id: "group-history",
+      group: t("group.ui.groups"),
+      label: t("group.history.search"),
+      words: t("group.history.projectScope"),
+      run: () => {
+        open("groups");
+        setGroupAnchor(`history:${Date.now()}`);
+      },
+    },
+    ...(groupRows.scope === groupScope ? groupRows.groups.slice(0, 100) : []).map((group) => ({
+      id: `group:${group.id}`,
+      group: t("group.ui.groups"),
+      label: group.title,
+      run: () => {
+        setGroupSelected(group.id);
+        open("groups");
+      },
+    })),
+    {
       id: "schedules",
       group: t("app.pal.ops"),
       label: t("nav.schedules"),
@@ -615,12 +711,18 @@ export function App() {
           </button>
         </div>
         <nav className="nav">
-          <button type="button" aria-current={view === "home"} onClick={() => open("home")}>
+          <button
+            type="button"
+            data-nav="home"
+            aria-current={view === "home"}
+            onClick={() => open("home")}
+          >
             <Icon name="home" />
             <span>{t("nav.home")}</span>
           </button>
           <button
             type="button"
+            data-nav="session"
             aria-current={view === "session"}
             title={t("nav.session")}
             onClick={() => open("session")}
@@ -639,23 +741,53 @@ export function App() {
             <Icon name="meetings" />
             <span>{t("nav.meetings")}</span>
           </button>
-          <button type="button" aria-current={view === "market"} onClick={() => open("market")}>
+          <button
+            type="button"
+            data-nav="groups"
+            data-group="new"
+            aria-current={view === "groups"}
+            title={t("group.ui.groups")}
+            onClick={() => {
+              setGroupSelected(undefined);
+              open("groups");
+            }}
+          >
+            <Icon name="meetings" />
+            <span>{t("group.ui.groups")}</span>
+          </button>
+          <button
+            type="button"
+            data-nav="market"
+            aria-current={view === "market"}
+            onClick={() => open("market")}
+          >
             <Icon name="grid" />
             <span>{t("nav.market")}</span>
           </button>
           <button
             type="button"
+            data-nav="schedules"
             aria-current={view === "schedules"}
             onClick={() => open("schedules")}
           >
             <Icon name="clock" />
             <span>{t("nav.schedules")}</span>
           </button>
-          <button type="button" aria-current={view === "insights"} onClick={() => open("insights")}>
+          <button
+            type="button"
+            data-nav="insights"
+            aria-current={view === "insights"}
+            onClick={() => open("insights")}
+          >
             <Icon name="chart" />
             <span>{t("nav.insights")}</span>
           </button>
-          <button type="button" aria-current={view === "settings"} onClick={() => open("settings")}>
+          <button
+            type="button"
+            data-nav="settings"
+            aria-current={view === "settings"}
+            onClick={() => open("settings")}
+          >
             <Icon name="sliders" />
             <span>{t("nav.settings")}</span>
           </button>
@@ -877,6 +1009,37 @@ export function App() {
                   {current && (prefs.projectOpen || folded) && (
                     <div className="project-sessions">
                       <h6 className="with-action">
+                        {t("group.ui.groups")}
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={t("group.ui.create")}
+                          title={t("group.ui.create")}
+                          onClick={() => {
+                            setGroupSelected(undefined);
+                            open("groups");
+                          }}
+                        >
+                          <Icon name="plus" size={12} />
+                        </button>
+                      </h6>
+                      {(groupRows.scope === groupScope ? groupRows.groups : [])
+                        .filter((g) => !g.archived)
+                        .map((group) => (
+                          <button
+                            type="button"
+                            className={`item session-link ${view === "groups" && groupSelected === group.id ? "current" : ""}`}
+                            key={group.id}
+                            onClick={() => {
+                              setGroupSelected(group.id);
+                              open("groups");
+                            }}
+                          >
+                            <Icon name="meetings" size={13} />
+                            <span className="clip">{group.title}</span>
+                          </button>
+                        ))}
+                      <h6 className="with-action">
                         {t("app.side.sessions")}
                         <span className="h6-acts">
                           <button
@@ -995,11 +1158,58 @@ export function App() {
         )}
         {view === "insights" && <Insights />}
         {view === "schedules" && <Schedules />}
+        {view === "groups" &&
+          (info.workspace ? (
+            <GroupChat
+              key={groupScope}
+              project={info.workspace}
+              selected={groupSelected}
+              anchor={groupAnchor}
+              incoming={groupIncoming}
+              onIncomingTaken={() => setGroupIncoming(undefined)}
+              onSelected={(id) => {
+                setGroupSelected(id);
+              }}
+              onSession={(id) => void openSession(id)}
+              onMeeting={(text, group, topic) => {
+                if (!info.workspace) return;
+                setGroupMeeting({ group, topic, text, project: info.workspace });
+                setMeetingId(undefined);
+                setMeetingSource(undefined);
+                setDiscuss(false);
+                setView("meetings");
+              }}
+              onOpenMeeting={(id) => {
+                setGroupMeeting(undefined);
+                setMeetingId(id);
+                setMeetingSource(undefined);
+                setDiscuss(false);
+                setView("meetings");
+              }}
+            />
+          ) : (
+            <section className="view on">
+              <button type="button" className="btn" onClick={chooseProject}>
+                {t("home.quick.open")}
+              </button>
+            </section>
+          ))}
         {view === "meetings" && (
           <Meetings
-            key={JSON.stringify([info.workspace, auth.user?.login])}
+            key={groupScope}
             info={info}
             fromSession={meetingSource}
+            groupSource={groupMeeting?.project === info.workspace ? groupMeeting : undefined}
+            meetingId={meetingId}
+            onGroupReturn={(result) => {
+              if (currentGroupScope.current !== groupScope) return;
+              setGroupIncoming(undefined);
+              setGroupSelected(result.group);
+              setGroupAnchor(result.message);
+              setView("groups");
+              setGroupMeeting(undefined);
+              setMeetingId(undefined);
+            }}
             discuss={discuss}
             onSession={(id) => {
               setLinkedSession(id);
@@ -1088,6 +1298,23 @@ export function App() {
                 : undefined
             }
             onDiscuss={activeSessionId ? () => open("meetings", activeSessionId, true) : undefined}
+            onGroupExcerpt={
+              activeSessionId && info.workspace
+                ? () =>
+                    void (
+                      info.workspace &&
+                      window.kaelvik.groupExcerpt(info.workspace, activeSessionId).then(
+                        (value) => {
+                          if (currentGroupScope.current !== groupScope) return;
+                          setGroupIncoming(value.text);
+                          setGroupSelected(undefined);
+                          open("groups");
+                        },
+                        (error) => setAppNote(String(error)),
+                      )
+                    )
+                : undefined
+            }
             sessionTitle={sessions.find((item) => item.id === activeSessionId)?.title}
             onRenamed={refreshStats}
             loading={opening !== undefined}

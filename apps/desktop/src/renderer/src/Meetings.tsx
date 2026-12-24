@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   budgetFor,
+  type GroupMeetingReturn,
   type Meeting,
   type MeetingAction,
   type MeetingContext,
@@ -20,6 +21,9 @@ interface Props {
   /** The conversation to land on the meeting of, or to discuss. */
   fromSession?: string | undefined;
   discuss?: boolean | undefined;
+  groupSource?: { group: string; topic: string; text: string } | undefined;
+  meetingId?: string | undefined;
+  onGroupReturn?: ((result: GroupMeetingReturn) => void) | undefined;
   onProject: () => void;
   onSession: (id: string) => void;
   onSettings: () => void;
@@ -83,6 +87,9 @@ function Workspace({
   onSettings,
   onProject,
   fromSession,
+  groupSource,
+  meetingId,
+  onGroupReturn,
   discuss,
 }: Props & { project: string }) {
   const t = useT();
@@ -95,7 +102,11 @@ function Workspace({
   const saving = useRef<Promise<Meeting> | undefined>(undefined);
   const generation = useRef(0);
   const origin = useRef(discuss ? undefined : fromSession);
-  const [context, setContext] = useState<MeetingContext>();
+  const linkedMeeting = useRef(meetingId);
+  const pendingGroup = useRef(groupSource);
+  const [context, setContext] = useState<MeetingContext | undefined>(
+    groupSource ? { text: groupSource.text, turns: 0, omitted: 0, masked: 0 } : undefined,
+  );
   const [gathering, setGathering] = useState(discuss === true && !!fromSession);
   useEffect(() => {
     if (!discuss || !fromSession) return;
@@ -126,8 +137,11 @@ function Workspace({
       if (token !== generation.current) return;
       setView(snapshot);
       const source = origin.current;
+      const direct = linkedMeeting.current;
       origin.current = undefined;
+      linkedMeeting.current = undefined;
       setMeeting((current) => {
+        if (direct) return snapshot.meetings.find((m) => m.id === direct);
         if (source)
           return snapshot.meetings.find((m) => m.tasks.some((task) => task.sessionId === source));
         const latest = snapshot.meetings.find((m) => m.id === current?.id);
@@ -157,6 +171,7 @@ function Workspace({
     setReview(undefined);
     setManual(isManual);
     setMeeting(m);
+    if (!m || m.id) pendingGroup.current = undefined;
     if (m) setContext(undefined);
   };
   const act = async (action: MeetingAction, base = meeting): Promise<Meeting | undefined> => {
@@ -189,12 +204,15 @@ function Workspace({
     setError("");
     try {
       const draft = await saving.current;
+      const group = !base.id ? pendingGroup.current : undefined;
       const result = await window.kaelvik.meeting({
         ...action,
         id: base.id,
         revision: draft?.id === base.id ? Math.max(base.revision, draft.revision) : base.revision,
         project,
+        ...(group ? { groupSource: { group: group.group, topic: group.topic } } : {}),
       });
+      if (group) pendingGroup.current = undefined;
       const deleted = action.type === "delete";
       setView(
         (old) =>
@@ -253,6 +271,7 @@ function Workspace({
           open={open}
           busy={busy || gathering}
           context={context}
+          linkedFromGroup={!!pendingGroup.current}
           onContext={setContext}
           start={(scene, material, rounds, budget) => {
             const base = { ...empty(view, scene, material), rounds, budget };
@@ -271,6 +290,13 @@ function Workspace({
           onSession={onSession}
           project={name}
           review={setReview}
+          onGroupReturn={onGroupReturn}
+          previewGroupMinutes={(revision, edited) =>
+            window.kaelvik.meetingGroupMinutesPreview(project, props.meeting.id, revision, edited)
+          }
+          returnGroupMinutes={async (revision, edited) =>
+            window.kaelvik.meetingGroupReturn(project, props.meeting.id, revision, edited)
+          }
           reopen={() => {
             const source = props.meeting;
             open(
@@ -309,6 +335,7 @@ function Library({
   open,
   busy,
   context,
+  linkedFromGroup,
   onContext,
   start,
 }: {
@@ -319,6 +346,7 @@ function Library({
   open: (m: Meeting) => void;
   busy: boolean;
   context: MeetingContext | undefined;
+  linkedFromGroup: boolean;
   onContext: (context: MeetingContext | undefined) => void;
   start: (scene: string, material: string, rounds: number, budget: number) => void;
 }) {
@@ -402,6 +430,11 @@ function Library({
             onChange={(e) => setScene(e.target.value)}
             placeholder={t("meet.hint")}
           />
+          {linkedFromGroup && (
+            <small className="mt-pill" data-meet="group-origin">
+              {t("group.ui.fromGroup")}
+            </small>
+          )}
           {context && (
             <div className="mt-context" data-meet="context">
               <div className="mt-line">

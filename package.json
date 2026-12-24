@@ -15,6 +15,8 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm build && node --test \"scripts/*.test.mjs\" \"scripts/market/*.test.mjs\" && pnpm -r --workspace-concurrency=1 --if-present test",
     "market": "pnpm -s --filter @kaelvik/extensions... build && node scripts/market/author.mjs",
+    "bench:conformance": "pnpm build && cargo build -p kaelvik-core && node scripts/bench/semantic-conformance.mjs",
+    "bench:stability": "pnpm build && cargo build -p kaelvik-core && node scripts/bench/stability.mjs",
     "build": "pnpm -r --if-present build",
     "dev": "pnpm build && cargo build -p kaelvik-core && pnpm --filter @kaelvik/desktop dev",
     "package": "pnpm --filter @kaelvik/desktop package",

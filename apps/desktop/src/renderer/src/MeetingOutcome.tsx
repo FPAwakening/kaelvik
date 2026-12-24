@@ -1,7 +1,7 @@
 import { Children, createElement, type ReactNode, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { MeetingTask } from "../../meetings.js";
+import type { GroupMeetingReturn, MeetingTask } from "../../meetings.js";
 import { Icon } from "./Icon.js";
 import { useT } from "./i18n.js";
 import { MeetingFindings } from "./MeetingFindings.js";
@@ -15,6 +15,9 @@ type Props = MeetingProps & {
   project: string;
   review: (id: number) => void;
   reopen: () => void;
+  onGroupReturn?: ((result: GroupMeetingReturn) => void) | undefined;
+  previewGroupMinutes: (revision: number, edited?: string) => Promise<string>;
+  returnGroupMinutes: (revision: number, edited: string) => Promise<GroupMeetingReturn>;
 };
 
 function Minutes({ meeting, review }: Pick<Props, "meeting" | "review">) {
@@ -87,6 +90,9 @@ function newTask(): MeetingTask {
 export function MeetingOutcome(props: Props) {
   const { meeting: m, busy, view, act, back, review, onSession } = props;
   const t = useT();
+  const [groupExcerpt, setGroupExcerpt] = useState<{ text: string; revision: number }>();
+  const [groupError, setGroupError] = useState("");
+  const [groupBusy, setGroupBusy] = useState(false);
   const [editor, setEditor] = useState<MeetingTask>();
   const retryCopy = (source: MeetingTask) =>
     setEditor({
@@ -129,9 +135,10 @@ export function MeetingOutcome(props: Props) {
         </button>
         <Icon name="right" />
         <h3 className="mt-grow">{t("meet.minutes")}</h3>
-        {!m.tasks.some((task) => ["running", "review", "unknown"].includes(task.status)) && (
-          <DeleteMeeting remove={remove} />
-        )}
+        {!m.groupLink?.returned &&
+          !m.tasks.some((task) => ["running", "review", "unknown"].includes(task.status)) && (
+            <DeleteMeeting remove={remove} />
+          )}
       </header>
       <div className="mt-scroll">
         <div className="mt-content">
@@ -168,6 +175,110 @@ export function MeetingOutcome(props: Props) {
           )}
           <MeetingFindings meeting={m} review={review} />
           <Minutes meeting={m} review={review} />
+          {m.groupLink && props.onGroupReturn && (
+            <div className="mt-card mt-stack" data-meet="group-link">
+              <strong>{t("group.ui.fromGroup")}</strong>
+              <p>{t("group.ui.minutesHint")}</p>
+              {m.groupLink.returned ? (
+                <button
+                  type="button"
+                  data-meet="group-returned"
+                  onClick={() => {
+                    const link = m.groupLink;
+                    if (link?.returned)
+                      props.onGroupReturn?.({
+                        group: link.group,
+                        topic: link.topic,
+                        message: link.returned,
+                        already: true,
+                      });
+                  }}
+                >
+                  {t("group.ui.minutesReturned")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-meet="group-handoff"
+                  disabled={busy || groupBusy}
+                  onClick={async () => {
+                    setGroupError("");
+                    setGroupBusy(true);
+                    try {
+                      const text = await props.previewGroupMinutes(m.revision);
+                      setGroupExcerpt({ text, revision: m.revision });
+                    } catch (reason) {
+                      setGroupError(String(reason));
+                    } finally {
+                      setGroupBusy(false);
+                    }
+                  }}
+                >
+                  {t("group.ui.handoff")}
+                </button>
+              )}
+              {groupError && <p role="alert">{groupError}</p>}
+              {groupExcerpt && (
+                <>
+                  <textarea
+                    data-meet="group-minutes-text"
+                    aria-label={t("group.ui.meetingMinutes")}
+                    rows={8}
+                    value={groupExcerpt.text}
+                    maxLength={8000}
+                    disabled={groupBusy}
+                    onChange={(e) => setGroupExcerpt({ ...groupExcerpt, text: e.target.value })}
+                  />
+                  <div className="mt-line">
+                    <button
+                      type="button"
+                      data-meet="group-minutes-confirm"
+                      disabled={
+                        groupBusy ||
+                        !groupExcerpt.text.trim() ||
+                        groupExcerpt.revision !== m.revision
+                      }
+                      className="mt-primary"
+                      onClick={async () => {
+                        setGroupError("");
+                        setGroupBusy(true);
+                        try {
+                          const checked = await props.previewGroupMinutes(
+                            groupExcerpt.revision,
+                            groupExcerpt.text,
+                          );
+                          if (checked !== groupExcerpt.text) {
+                            setGroupExcerpt({ ...groupExcerpt, text: checked });
+                            setGroupError(t("group.ui.minutesMasked"));
+                            return;
+                          }
+                          const result = await props.returnGroupMinutes(
+                            groupExcerpt.revision,
+                            checked,
+                          );
+                          setGroupExcerpt(undefined);
+                          props.onGroupReturn?.(result);
+                        } catch (reason) {
+                          setGroupError(String(reason));
+                        } finally {
+                          setGroupBusy(false);
+                        }
+                      }}
+                    >
+                      {t("group.ui.confirm")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={groupBusy}
+                      onClick={() => setGroupExcerpt(undefined)}
+                    >
+                      {t("group.ui.cancel")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <div className="mt-line">
             <h3>{t("meet.nextTasks")}</h3>
             <small className="mt-grow">{m.tasks.length}</small>

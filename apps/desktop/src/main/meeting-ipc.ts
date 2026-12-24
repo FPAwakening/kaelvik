@@ -2,6 +2,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { gitBranch } from "@kaelvik/agent-runtime";
 import type { Message } from "@kaelvik/engine";
 import type {
+  GroupMeetingLink,
+  GroupMeetingReturn,
   Meeting,
   MeetingContext,
   MeetingRequest,
@@ -11,6 +13,7 @@ import type {
   MeetingView,
 } from "../meetings.js";
 import { ctx, handle, runForProject } from "./context.js";
+import type { GroupMeetingBridge } from "./group-meeting.js";
 import type { Host } from "./host.js";
 import { t } from "./i18n.js";
 import { conversationExcerpt } from "./meeting-context.js";
@@ -47,15 +50,32 @@ function identity(host: Host, project: string) {
   return JSON.stringify([project, host.account.user?.login ?? "", host.serverAtStart.url]);
 }
 
-function visible(value: RecordState, streams?: Map<string, MeetingStream>): Meeting {
-  const { suspended: _suspended, order: _order, fill: _fill, firstId: _first, ...m } = value;
+function visible(
+  value: RecordState,
+  streams?: Map<string, MeetingStream>,
+  returned?: string,
+): Meeting {
+  const {
+    suspended: _suspended,
+    order: _order,
+    fill: _fill,
+    firstId: _first,
+    groupOrigin,
+    ...m
+  } = value;
+  if (groupOrigin)
+    m.groupLink = {
+      group: groupOrigin.group,
+      topic: groupOrigin.topic,
+      ...(returned ? { returned } : {}),
+    };
   if (m.status === "running" && streams)
     m.live = [...streams.values()].filter((v) => m.pending.includes(v.seat));
   return m;
 }
 type Update = Pick<MeetingTask, "sessionId" | "status" | "result">;
 
-export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
+export function registerMeetingIpc(host: Host, resolve: ResolveModel, groups: GroupMeetingBridge) {
   const stores = new Map<string, MeetingRecords>();
   type Job = {
     controller: AbortController;
@@ -63,6 +83,8 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
     latest: RecordState;
   };
   const jobs = new Map<string, Job>();
+  const returning = new Map<string, number>();
+  const deleting = new Set<string>();
   function records(project: string) {
     const scope = identity(host, project);
     let store = stores.get(scope);
@@ -72,8 +94,25 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
     }
     return store;
   }
-  function assertScope(store: MeetingRecords, project: string) {
+  function assertScope(store: MeetingRecords, project: string, m?: RecordState) {
     ensure(identity(host, project) === store.scope, "denied");
+    if (m?.groupOrigin) ensure(groups.scope(project) === m.groupOrigin.scope, "denied");
+  }
+  async function find(store: MeetingRecords, project: string, id: string) {
+    const m = (await store.list()).find((row) => row.id === id);
+    ensure(m, "stale");
+    assertScope(store, project, m);
+    return m;
+  }
+  function lockKey(store: MeetingRecords, id: string) {
+    return JSON.stringify([store.scope, id]);
+  }
+  function boundedMinutes(text: string) {
+    // Mask before truncation. Never split the trailing UTF-16 surrogate.
+    return meetingGuard(host)
+      .mask(text)
+      .slice(0, 8000)
+      .replace(/[\uD800-\uDBFF]$/, "");
   }
   function target(project: string): MeetingTarget {
     const info = host.info();
@@ -119,7 +158,7 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
         let response: Awaited<ReturnType<typeof discuss>>;
         const choices = meetingCatalog(host);
         try {
-          assertScope(store, project);
+          assertScope(store, project, initial);
           response = await discuss(
             host,
             resolve,
@@ -136,7 +175,7 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
             streams.delete(seat);
             return;
           }
-          assertScope(store, project);
+          assertScope(store, project, initial);
         } catch (error) {
           failure = error instanceof Error ? error.message : t("meeting.failed");
           if (error instanceof MeetingRetry) wait = error.delayMs;
@@ -219,7 +258,7 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
       if (signal.aborted) return;
       const settled = await store.update(initial.id, (next) => {
         if (!next || signal.aborted || next.status !== "running") return;
-        assertScope(store, project);
+        assertScope(store, project, next);
         settle(next, meetingCatalog(host));
         return next;
       });
@@ -249,25 +288,70 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
   }
   async function view(project: string): Promise<MeetingView> {
     const store = records(project);
-    const rows = await store.list();
+    const groupScope = groups.scope(project);
+    const rows = (await store.list()).filter(
+      (m) => !m.groupOrigin || m.groupOrigin.scope === groupScope,
+    );
     for (const m of rows) {
+      assertScope(store, project, m);
       for (const task of m.tasks) {
         if (!["running", "unknown", "review"].includes(task.status) || !task.sessionId) continue;
         const latest = await getMeetingTaskStatus(host, project, task.sessionId, task);
         if (latest) await updateTask(store, m.id, task.id, latest);
       }
     }
-    const meetings = (await store.list()).map((m) => visible(m, jobs.get(m.id)?.streams));
+    const meetings: Meeting[] = [];
+    for (const m of await store.list()) {
+      if (m.groupOrigin && m.groupOrigin.scope !== groupScope) continue;
+      let returned: string | undefined;
+      if (m.groupOrigin && m.status === "finished") {
+        // A corrupt/unavailable group store must not broaden access, but an
+        // already saved meeting remains readable in its own verified scope.
+        returned = await groups.returned(project, m.groupOrigin, m.id).then(
+          (result) => result?.message,
+          () => undefined,
+        );
+      }
+      assertScope(store, project, m);
+      meetings.push(visible(m, jobs.get(m.id)?.streams, returned));
+    }
     assertScope(store, project);
+    ensure(groups.scope(project) === groupScope, "denied");
     return { ...meetingCatalog(host), meetings, target: target(project) };
   }
   async function act(a: MeetingRequest) {
     const store = records(a.project);
     const { id, project } = a;
     if (a.type === "delete") {
-      const removed = await store.remove(id, a.revision);
-      assertScope(store, project);
-      return visible(removed);
+      const key = lockKey(store, id);
+      ensure(!returning.has(key) && !deleting.has(key), "stale");
+      deleting.add(key);
+      try {
+        const existing = await find(store, project, id);
+        // Keep a returned note's source resolvable. A meeting that has not returned
+        // any minutes may still be explicitly deleted.
+        if (existing.groupOrigin)
+          ensure(!(await groups.returned(project, existing.groupOrigin, id)), "denied");
+        assertScope(store, project, existing);
+        const removed = await store.remove(id, a.revision);
+        assertScope(store, project, removed);
+        return visible(removed);
+      } finally {
+        deleting.delete(key);
+      }
+    }
+    let groupOrigin: RecordState["groupOrigin"];
+    if (a.groupSource !== undefined) {
+      ensure(
+        !id &&
+          a.revision === 0 &&
+          (a.type === "save" || a.type === "recommend") &&
+          typeof a.groupSource.group === "string" &&
+          typeof a.groupSource.topic === "string" &&
+          host.storing(),
+        "denied",
+      );
+      groupOrigin = await groups.origin(project, a.groupSource.group, a.groupSource.topic);
     }
     let launch: ReturnType<typeof dispatch> | undefined;
     const confirmTarget = () => {
@@ -292,6 +376,20 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
           "stale",
         );
         prev = createMeeting(a.draft);
+        if (groupOrigin) prev.groupOrigin = groupOrigin;
+      } else ensure(!groupOrigin, "stale");
+      assertScope(store, project, prev);
+      // The edited, explicitly accepted excerpt is checked again in the host.
+      // Subsequent edits to a linked draft are masked under the same current policy.
+      if (prev.groupOrigin && (a.type === "save" || a.type === "recommend")) {
+        ensure(typeof a.draft.material === "string" && a.draft.material.length <= 50000);
+        a = {
+          ...a,
+          draft: {
+            ...a.draft,
+            material: meetingGuard(host).mask(a.draft.material).slice(0, 50000),
+          },
+        };
       }
       ensure(
         prev.revision === a.revision ||
@@ -332,6 +430,7 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
       return prev;
     });
     ensure(m, "stale");
+    assertScope(store, project, m);
     const current = jobs.get(id);
     if (replace) current?.controller.abort();
     else if (current && m.status === "running") {
@@ -343,12 +442,15 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
       const update = (result: Update) => updateTask(store, m.id, taskId, result);
       let sessionId: string;
       try {
-        assertScope(store, project);
+        assertScope(store, project, m);
         const started = await startMeetingExecution(
           host,
           { ...launch, project },
           (u) => void update(u).catch(() => undefined),
-          confirmTarget,
+          () => {
+            assertScope(store, project, m);
+            confirmTarget();
+          },
         );
         sessionId = started.sessionId;
       } catch (error) {
@@ -357,11 +459,11 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
           result:
             error instanceof MeetingExecutionError ? error.message : t("meeting.dispatchFailed"),
         });
-        assertScope(store, project);
+        assertScope(store, project, m);
         return visible(failed ?? m);
       }
       const started = await update({ status: "running", sessionId });
-      assertScope(store, project);
+      assertScope(store, project, m);
       return visible(started ?? m);
     }
     if (m.status === "running") {
@@ -385,7 +487,7 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
           if (jobs.get(m.id)?.controller === controller) jobs.delete(m.id);
         });
     }
-    assertScope(store, project);
+    assertScope(store, project, m);
     return visible(m, jobs.get(m.id)?.streams);
   }
   async function context(project: string, id: unknown): Promise<MeetingContext> {
@@ -403,6 +505,78 @@ export function registerMeetingIpc(host: Host, resolve: ResolveModel) {
     const { redactor, internalDomains } = meetingGuard(host);
     return conversationExcerpt(messages, (text) => redactor.mask(text, internalDomains()));
   }
+  async function linkedMeetings(project: string, group: string): Promise<GroupMeetingLink[]> {
+    ensure(typeof group === "string" && group);
+    const scope = groups.scope(project);
+    const store = records(project);
+    const result: GroupMeetingLink[] = [];
+    for (const m of await store.list()) {
+      const origin = m.groupOrigin;
+      if (!origin || origin.scope !== scope || origin.group !== group) continue;
+      assertScope(store, project, m);
+      const returned = await groups.returned(project, origin, m.id);
+      result.push({
+        id: m.id,
+        title: meetingGuard(host).mask(m.title),
+        topic: origin.topic,
+        status: m.status,
+        ...(returned ? { returned: returned.message } : {}),
+      });
+    }
+    assertScope(store, project);
+    ensure(groups.scope(project) === scope, "denied");
+    return result;
+  }
+  async function minutesPreview(project: string, id: string, revision: number, edited?: string) {
+    const store = records(project);
+    const m = await find(store, project, id);
+    ensure(m.groupOrigin && m.status === "finished" && m.revision === revision, "stale");
+    ensure(edited === undefined || (typeof edited === "string" && edited.length <= 8000));
+    const text = boundedMinutes(edited ?? m.summary);
+    ensure(text.trim());
+    return text;
+  }
+  async function returnMinutes(
+    project: string,
+    id: string,
+    revision: number,
+    edited: string,
+  ): Promise<GroupMeetingReturn> {
+    ensure(typeof edited === "string" && edited.length <= 8000 && edited.trim());
+    const store = records(project);
+    const key = lockKey(store, id);
+    ensure(!deleting.has(key), "stale");
+    returning.set(key, (returning.get(key) ?? 0) + 1);
+    try {
+      const m = await find(store, project, id);
+      ensure(m.groupOrigin && m.status === "finished" && m.revision === revision, "stale");
+      // Do not silently change the confirmed version. The editor can preview the
+      // newly masked text and explicitly confirm again.
+      ensure(boundedMinutes(edited) === edited, "stale");
+      assertScope(store, project, m);
+      const result = await groups.returnMinutes(project, m.groupOrigin, m.id, revision, edited);
+      assertScope(store, project, m);
+      return result;
+    } finally {
+      const remaining = (returning.get(key) ?? 1) - 1;
+      if (remaining) returning.set(key, remaining);
+      else returning.delete(key);
+    }
+  }
+  handle("meetings:group-preview", (project: string, group: string, topic: string) =>
+    runForProject(project, () => groups.preview(project, group, topic)),
+  );
+  handle("meetings:group-links", (project: string, group: string) =>
+    runForProject(project, () => linkedMeetings(project, group)),
+  );
+  handle(
+    "meetings:group-minutes-preview",
+    (project: string, id: string, revision: number, edited?: string) =>
+      runForProject(project, () => minutesPreview(project, id, revision, edited)),
+  );
+  handle("meetings:group-return", (project: string, id: string, revision: number, edited: string) =>
+    runForProject(project, () => returnMinutes(project, id, revision, edited)),
+  );
   handle("meetings:context", (project: string, id: unknown) =>
     runForProject(project, () => context(project, id)),
   );

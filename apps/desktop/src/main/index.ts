@@ -70,6 +70,7 @@ import {
 } from "./context.js";
 import { type ConversationKey, conversationKey, type KeySealer } from "./conversation-key.js";
 import { market, registerExtrasIpc } from "./extras-ipc.js";
+import { registerGroupIpc } from "./group-ipc.js";
 import type { Host } from "./host.js";
 import { t } from "./i18n.js";
 import { installLegacyEnvAliases } from "./legacy-env.js";
@@ -1578,7 +1579,8 @@ registerSessionIpc(host);
 registerCollabIpc(host);
 startScheduleTicker(host);
 registerOrgIpc(host);
-registerMeetingIpc(host, model);
+const groupMeetings = registerGroupIpc(host, model);
+registerMeetingIpc(host, model, groupMeetings);
 registerSettingsIpc(host);
 registerWorkspaceIpc(host);
 registerPanelIpc(settings);

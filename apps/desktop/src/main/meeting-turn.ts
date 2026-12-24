@@ -13,6 +13,8 @@ import { t } from "./i18n.js";
 
 export interface MeetingTurn {
   modelId?: string;
+  group?: boolean;
+  tokenLimit?: number;
   mode: Exclude<MeetingTask["mode"], "save">;
   taskId: string;
   end?: Extract<AgentEvent, { type: "run_end" }>;

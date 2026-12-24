@@ -13,10 +13,12 @@ import {
   type Speech,
   titleOf,
 } from "../meetings.js";
+import type { GroupMeetingOrigin } from "./group-meeting.js";
 import { currentLocale, t } from "./i18n.js";
 
 export type Catalog = Omit<MeetingView, "meetings" | "target">;
 export type RecordState = Meeting & {
+  groupOrigin?: GroupMeetingOrigin;
   suspended?: {
     phase: "round" | "follow" | "idle" | "summary";
     pending: string[];

@@ -129,6 +129,25 @@ const bridge: Bridge = {
   takeoverRunnerTask: (id) => ipcRenderer.invoke("runner:takeover", id),
   schedules: () => ipcRenderer.invoke("schedules:list"),
   meetingView: (project) => ipcRenderer.invoke("meetings:list", project),
+  meetingGroupPreview: (project, group, topic) =>
+    ipcRenderer.invoke("meetings:group-preview", project, group, topic),
+  meetingGroupLinks: (project, group) => ipcRenderer.invoke("meetings:group-links", project, group),
+  meetingGroupMinutesPreview: (project, meeting, revision, edited) =>
+    ipcRenderer.invoke("meetings:group-minutes-preview", project, meeting, revision, edited),
+  meetingGroupReturn: (project, meeting, revision, edited) =>
+    ipcRenderer.invoke("meetings:group-return", project, meeting, revision, edited),
+  groupAudit: (project, group, before, limit) =>
+    ipcRenderer.invoke("groups:audit", project, group, before, limit),
+  groupView: (project) => ipcRenderer.invoke("groups:list", project),
+  groupHeaders: (project) => ipcRenderer.invoke("groups:headers", project),
+  groupHistory: (project, request) => ipcRenderer.invoke("groups:history", project, request),
+  groupHistoryContext: (project, location) =>
+    ipcRenderer.invoke("groups:historyContext", project, location),
+  groupPreview: (project, id, action) => ipcRenderer.invoke("groups:preview", project, id, action),
+  group: (request) => ipcRenderer.invoke("groups:act", request),
+  groupRecommend: (project, draft) => ipcRenderer.invoke("groups:recommend", project, draft),
+  groupTarget: (project, group, task) => ipcRenderer.invoke("groups:target", project, group, task),
+  groupExcerpt: (project, session) => ipcRenderer.invoke("groups:excerpt", project, session),
   meetingContext: (project, id) => ipcRenderer.invoke("meetings:context", project, id),
   meeting: (request) => ipcRenderer.invoke("meetings:act", request),
   createSchedule: (input) => ipcRenderer.invoke("schedules:create", input),

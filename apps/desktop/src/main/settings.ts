@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
@@ -42,6 +42,19 @@ export interface ModelProfile {
   /** Price per million prompt-cache read/write tokens; unset prices them at inputPrice. */
   cacheReadPrice?: number;
   cacheWritePrice?: number;
+}
+
+/** An environment model is reconstructed on each start until settings are saved.
+ * Its identity follows the named endpoint and protocol, not an ephemeral process,
+ * display label, or credential. A different endpoint or model must be selected anew.
+ */
+function environmentProfileId(seed: Omit<ModelProfile, "id">): string {
+  const identity = createHash("sha256")
+    .update(
+      JSON.stringify([seed.baseUrl.replace(/\/+$/, ""), seed.model, seed.protocol ?? "openai"]),
+    )
+    .digest("hex");
+  return `env-${identity}`;
 }
 
 /** An external tool server, as stored. Its environment may hold credentials. */
@@ -594,7 +607,7 @@ export class SettingsStore {
       this.#settings = { models: [], roles: {} };
     }
     if (this.#settings.models.length === 0 && seed !== undefined) {
-      const id = randomUUID();
+      const id = environmentProfileId(seed);
       this.#settings = { ...this.#settings, models: [{ id, ...seed }], roles: { main: id } };
     }
   }

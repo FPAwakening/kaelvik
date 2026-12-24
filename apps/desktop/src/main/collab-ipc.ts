@@ -15,6 +15,8 @@ import {
   type ScheduleView,
 } from "../shared.js";
 import { type Conversation, contexts, ctx, emit, handle, hold, runIn, sendTo } from "./context.js";
+import { verifyGroupReview } from "./group-execution.js";
+import { projectVersion } from "./group-project-version.js";
 import { readHandoff, takeOver, writeHandoff } from "./handoff-file.js";
 import type { Host } from "./host.js";
 import { t } from "./i18n.js";
@@ -163,7 +165,10 @@ export function registerCollabIpc(host: Host): void {
       return { ok: false, message: t("main.worktree.none") };
     if (c.running !== undefined) return { ok: false, message: t("main.worktree.busy") };
     try {
+      const group = await verifyGroupReview(host, c.project, c.id);
+      if (group && host.policy().managed) throw new Error(t("meeting.run.denied"));
       const { files } = await host.worktrees.apply(tree);
+      if (group) await host.marks.reviewed(c.id, "merged", await projectVersion(c.project));
       void ctx()
         .gateway?.recordFetch(
           "worktree",
@@ -569,6 +574,11 @@ export function registerCollabIpc(host: Host): void {
     const found = await idleSubagent(id);
     if ("error" in found) return { ok: false, message: found.error };
     await found.c.boot.catch(() => undefined);
+    try {
+      await verifyGroupReview(host, found.c.project, found.c.id);
+    } catch {
+      return { ok: false, message: t("meeting.stale") };
+    }
     const result = await mergeSubagent(
       host.delegateHost(found.c),
       found.tree,
@@ -576,7 +586,12 @@ export function registerCollabIpc(host: Host): void {
       new AbortController().signal,
     );
     if (result.ok && found.tree.manualReview) {
-      await host.marks.reviewed(found.c.id, "merged");
+      const binding = (await host.marks.all())[found.c.id]?.groupExecution;
+      await host.marks.reviewed(
+        found.c.id,
+        "merged",
+        binding ? await projectVersion(found.c.project) : undefined,
+      );
     }
     return {
       ok: result.ok,
@@ -615,6 +630,11 @@ export function registerCollabIpc(host: Host): void {
       return { ok: false, message: t("main.subagent.busyStop") };
     await host.retire(c);
     await host.worktrees.remove(tree);
+    if (
+      (await host.marks.all())[c.id]?.groupExecution &&
+      !(await host.marks.all())[c.id]?.meetingReview
+    )
+      await host.marks.reviewed(c.id, "discarded");
     void ctx()
       .gateway?.recordFetch("worktree", `removed ${tree.branch}`)
       .catch(() => undefined);

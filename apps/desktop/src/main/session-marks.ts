@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Message } from "@kaelvik/engine";
+import type { GroupExecutionMode, GroupExecutionTarget } from "../groups.js";
 import { currentLocale, t } from "./i18n.js";
 
 /** What the person has said about a conversation beyond its content: a name, a pin, the archive. */
@@ -9,6 +10,12 @@ export interface SessionMark {
   pinned?: boolean;
   archived?: boolean;
   meetingReview?: "merged" | "discarded";
+  groupExecution?: {
+    mode: GroupExecutionMode;
+    target: GroupExecutionTarget;
+    reviewHash?: string;
+    resultVersion?: string;
+  };
 }
 
 /** Kept in the app's data folder, beside the conversation store; nothing in it is secret. */
@@ -34,9 +41,34 @@ export class SessionMarks {
     return { ...(await this.load()) };
   }
 
-  async reviewed(id: string, decision: "merged" | "discarded"): Promise<void> {
+  async reviewed(
+    id: string,
+    decision: "merged" | "discarded",
+    resultVersion?: string,
+  ): Promise<void> {
     const marks = await this.load();
+    const existing = marks[id]?.groupExecution;
     marks[id] = { ...marks[id], meetingReview: decision };
+    if (existing && decision === "merged" && resultVersion) existing.resultVersion = resultVersion;
+    await this.save();
+  }
+
+  async bindGroupExecution(
+    id: string,
+    mode: GroupExecutionMode,
+    target: GroupExecutionTarget,
+  ): Promise<void> {
+    const marks = await this.load();
+    if (marks[id]?.groupExecution) throw new Error(t("meeting.stale"));
+    marks[id] = { ...marks[id], groupExecution: { mode, target } };
+    await this.save();
+  }
+
+  async bindGroupReview(id: string, reviewHash: string): Promise<void> {
+    const marks = await this.load();
+    const execution = marks[id]?.groupExecution;
+    if (!execution) throw new Error(t("meeting.stale"));
+    execution.reviewHash = reviewHash;
     await this.save();
   }
 

@@ -56,6 +56,7 @@ interface Props {
   sessionId?: string | undefined;
   onMeeting?: (() => void) | undefined;
   onDiscuss?: (() => void) | undefined;
+  onGroupExcerpt?: (() => void) | undefined;
   sessionTitle?: string | undefined;
   onRenamed?: (() => void) | undefined;
   /** A saved conversation is still being fetched from the store. */
@@ -85,6 +86,7 @@ export function Session({
   sessionId,
   onMeeting,
   onDiscuss,
+  onGroupExcerpt,
   sessionTitle,
   onRenamed,
   loading = false,
@@ -755,6 +757,7 @@ export function Session({
             sessionId={sessionId}
             onMeeting={onMeeting}
             onDiscuss={onDiscuss}
+            onGroupExcerpt={onGroupExcerpt}
             sessionTitle={sessionTitle}
             onRenamed={onRenamed}
             worktree={wt.worktree}

@@ -20,6 +20,7 @@ export function SessionHead({
   sessionId,
   onMeeting,
   onDiscuss,
+  onGroupExcerpt,
   sessionTitle,
   onRenamed,
   worktree,
@@ -36,6 +37,7 @@ export function SessionHead({
   sessionId: string | undefined;
   onMeeting?: (() => void) | undefined;
   onDiscuss?: (() => void) | undefined;
+  onGroupExcerpt?: (() => void) | undefined;
   sessionTitle: string | undefined;
   onRenamed: (() => void) | undefined;
   worktree: WorktreeInfo | null;
@@ -194,6 +196,16 @@ export function SessionHead({
         <span className="pill wt" title={t("sess.worktree.title", { path: worktree.path })}>
           <Icon name="branch" size={12} /> {worktree.branch}
         </span>
+      )}
+      {onGroupExcerpt && items.some((item) => item.kind === "user") && (
+        <button
+          type="button"
+          className="btn"
+          title={t("group.ui.excerpt")}
+          onClick={onGroupExcerpt}
+        >
+          {t("group.ui.excerpt")}
+        </button>
       )}
       {onDiscuss && !onMeeting && items.some((item) => item.kind === "user") && (
         <button

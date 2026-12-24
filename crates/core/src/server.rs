@@ -29,6 +29,31 @@ mod review;
 mod sessions;
 mod submission;
 
+/// Runtime extension telemetry is reported by the desktop host, never accepted
+/// as an authorization decision. Only manifest identities and fixed event
+/// categories may enter this audit path, not extension arguments or outputs.
+fn runtime_extension_event(target: &str, decision: &str, detail: &str) -> bool {
+    if decision == "runtimeCleared" {
+        return target == "mcp-selection" && detail.is_empty();
+    }
+    static IDENTITY: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"\A[a-z0-9][a-z0-9-]{0,39}(?:\.[a-z0-9][a-z0-9-]{0,39}){1,3}@(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(?:-[0-9A-Za-z.-]{1,32})?\z",
+        )
+        .ok()
+    });
+    target.len() <= 217
+        && matches!(
+            (decision, detail),
+            ("runtimeUsed", "subagent")
+                | ("runtimeSelected", "mcp" | "sop")
+                | ("runtimeDenied", "before_tool")
+        )
+        && IDENTITY
+            .as_ref()
+            .is_some_and(|pattern| pattern.is_match(target))
+}
+
 /// Handles JSON-RPC requests from the host process. Every tool call passes
 /// through `invoke`, which is the single place that authorizes, executes and
 /// records it.
@@ -1077,6 +1102,10 @@ impl Server {
                             "horon-context:Context" | "horon-context:Rules",
                         )
                     );
+                let runtime_event = matches!(
+                    (params["target"].as_str(), params["decision"].as_str(), params["detail"].as_str()),
+                    (Some(target), Some(action), Some(detail)) if runtime_extension_event(target, action, detail)
+                );
                 if [
                     "installed",
                     "updated",
@@ -1087,10 +1116,17 @@ impl Server {
                 ]
                 .contains(&decision)
                     || context_event
+                    || runtime_event
                 {
-                    let target: String = text("target").chars().take(200).collect();
-                    let detail: String = text("detail").chars().take(400).collect();
-                    self.audit.record("extension", &target, decision, &detail);
+                    if runtime_event {
+                        // The exact package id/version was already bounded and validated above.
+                        self.audit
+                            .record("extension", text("target"), decision, text("detail"));
+                    } else {
+                        let target: String = text("target").chars().take(200).collect();
+                        let detail: String = text("detail").chars().take(400).collect();
+                        self.audit.record("extension", &target, decision, &detail);
+                    }
                     Ok(json!({}))
                 } else {
                     Err(CoreError::InvalidArgs("not an extension action".into()))

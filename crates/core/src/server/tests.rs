@@ -656,6 +656,72 @@ fn records_what_the_host_did_with_extensions_and_nothing_else() {
 }
 
 #[test]
+fn extension_runtime_audit_accepts_only_exact_host_event_metadata() {
+    let (dir, mut server) = server();
+    let allowed = [
+        ("sample.specialist@1.0.0", "runtimeUsed", "subagent"),
+        ("sample.workflow@2.0.0-beta.1", "runtimeSelected", "sop"),
+        ("sample.tools@0.1.0", "runtimeSelected", "mcp"),
+        ("sample.hook@1.0.0", "runtimeDenied", "before_tool"),
+        ("mcp-selection", "runtimeCleared", ""),
+    ];
+    for (target, decision, detail) in allowed {
+        assert_eq!(
+            call(
+                &mut server,
+                "extension.record",
+                json!({"target":target,"decision":decision,"detail":detail})
+            ),
+            json!({})
+        );
+    }
+    for (target, decision, detail) in [
+        (
+            "sample.specialist@1.0.0",
+            "runtimeUsed",
+            "arbitrary payload",
+        ),
+        ("sample.specialist", "runtimeUsed", "subagent"),
+        ("sample.specialist@1.0.0\n", "runtimeUsed", "subagent"),
+        ("https://example.invalid@1.0.0", "runtimeSelected", "mcp"),
+        ("sample.workflow@1.0.0", "runtimeSelected", "shell_run"),
+        ("sample.hook@1.0.0", "runtimeDenied", "file_write"),
+        ("sample.tools@1.0.0", "runtimeCleared", ""),
+        ("mcp-selection", "runtimeCleared", "arbitrary payload"),
+        ("sample.specialist@1.0.0", "allowed", "subagent"),
+    ] {
+        assert!(call(
+            &mut server,
+            "extension.record",
+            json!({"target":target,"decision":decision,"detail":detail})
+        )
+        .is_null());
+    }
+    for malformed in [
+        json!({"target":"mcp-selection","decision":"runtimeCleared"}),
+        json!({"target":"mcp-selection","decision":"runtimeCleared","detail":null}),
+        json!({"target":"mcp-selection","decision":"runtimeCleared","detail":false}),
+        json!({"target":"mcp-selection","decision":123,"detail":""}),
+        json!({"target":123,"decision":"runtimeUsed","detail":"subagent"}),
+    ] {
+        assert!(call(&mut server, "extension.record", malformed).is_null());
+    }
+    let log = std::fs::read_to_string(dir.path().join("audit.jsonl")).unwrap();
+    let records: Vec<Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(records.len(), allowed.len());
+    for (record, (target, decision, detail)) in records.iter().zip(allowed) {
+        assert_eq!(record["tool"], "extension");
+        assert_eq!(record["target"], target);
+        assert_eq!(record["decision"], decision);
+        assert_eq!(record["detail"], detail);
+    }
+    assert!(!log.contains("arbitrary payload"));
+}
+
+#[test]
 fn a_conversation_export_goes_on_the_record() {
     let (dir, mut server) = server();
     let done = call(

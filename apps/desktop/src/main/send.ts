@@ -53,6 +53,7 @@ import {
 } from "@kaelvik/agent-runtime";
 import {
   emptyUsage,
+  estimateTokens,
   type Message,
   type ModelClient,
   runAgent,
@@ -374,12 +375,18 @@ export function createSend(
     const spend = new RunSpend();
     const guarded = (inner: ModelClient, rates: (ModelPrices & { name: string }) | undefined) => {
       const client = spend.track(guardModel(inner, guard), rates);
-      if (!c.marketProcedure) return client;
+      if (!c.marketProcedure && meeting?.tokenLimit === undefined) return client;
       return {
         ...(client.vision === undefined ? {} : { vision: client.vision }),
         ...(client.name === undefined ? {} : { name: client.name }),
         async *stream(request: Parameters<ModelClient["stream"]>[0], signal: AbortSignal) {
-          if (!(await validMarketProcedure(market, c, deps.policy()))) {
+          if (meeting?.tokenLimit !== undefined) {
+            const used = spend.usage.inputTokens + spend.usage.outputTokens;
+            const estimate = estimateTokens(request.messages, request.system);
+            if (used + estimate + 64 > meeting.tokenLimit || usageLedger.incomplete)
+              throw new Error(t("main.budget.over"));
+          }
+          if (c.marketProcedure && !(await validMarketProcedure(market, c, deps.policy()))) {
             throw new Error(t("main.market.runtimeRevoked"));
           }
           yield* client.stream(request, signal);
@@ -790,6 +797,7 @@ ${context.join("\n\n")}
         ...(child && budget ? { budget } : {}),
         // Investigations go to the model given that job; under the organization's gateway there is only the one.
         model: () => {
+          if (meeting?.group && selected) return { client, name: main?.name ?? selected };
           const profile = settings.profile("explore");
           return orgModel !== undefined && account.token !== undefined
             ? { client, name: gatewayModel()?.name ?? orgModel.model }
@@ -924,16 +932,17 @@ ${context.join("\n\n")}
       });
       // A read-only subagent's own calls run over the hooked chain, so the
       // person's before_tool hooks see them the way they see the conversation's.
-      assembled = withSubagent(assembled, subagentOptions, agents, (inner) =>
-        withHooks(inner, {
-          ...hookOptions,
-          memoryGuard: memoryGate(app.getPath("userData"), ruleRoots),
-        }),
-      );
+      if (!meeting?.group || child === "read")
+        assembled = withSubagent(assembled, subagentOptions, agents, (inner) =>
+          withHooks(inner, {
+            ...hookOptions,
+            memoryGuard: memoryGate(app.getPath("userData"), ruleRoots),
+          }),
+        );
       // File-tool arguments quoting a masked span get the original put back
       // here — before any host tool or the core sees them.
       assembled = withDemask(assembled, c.redactor);
-      assembled = delegating(assembled);
+      if (!meeting?.group || child === "write") assembled = delegating(assembled);
       assembled = withDeferredTools(assembled, { active: c.deferredTools });
       assembled = withHooks(assembled, hookOptions);
       const tools = limited(assembled, core);
@@ -966,7 +975,7 @@ ${context.join("\n\n")}
         }) +
         (market.magpie?.instructions ? `\n\n[Magpie]\n${market.magpie.instructions}` : "") +
         skillsPrompt(skills);
-      const summary = summaryModel();
+      const summary = meeting?.group ? undefined : summaryModel();
       const fallbacks = (selected ? [] : fallbackModels(c.effort)).map(({ client, profile }) =>
         guarded(client, profile),
       );
@@ -1011,7 +1020,10 @@ ${context.join("\n\n")}
                     ? {
                         maxRounds: verify.maxRounds,
                         async *check(request: Parameters<typeof verify.check>[0]) {
-                          if (!(await validMarketProcedure(market, c, deps.policy()))) {
+                          if (
+                            c.marketProcedure &&
+                            !(await validMarketProcedure(market, c, deps.policy()))
+                          ) {
                             throw new Error(t("main.market.runtimeRevoked"));
                           }
                           return yield* verify.check(request);
