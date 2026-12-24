@@ -67,8 +67,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ fromJSON((matrix.os == 'windows-latest' && vars.CI_RUNNER_WINDOWS) || (matrix.os == 'macos-latest' && vars.CI_RUNNER_MACOS) || (matrix.os == 'ubuntu-latest' && vars.CI_RUNNER_LINUX) || format('"{0}"', matrix.os)) }}
+        os: [ubuntu-latest, windows-latest, macos-15]
+    runs-on: ${{ fromJSON((matrix.os == 'windows-latest' && vars.CI_RUNNER_WINDOWS) || (matrix.os == 'macos-15' && vars.CI_RUNNER_MACOS) || (matrix.os == 'ubuntu-latest' && vars.CI_RUNNER_LINUX) || format('"{0}"', matrix.os)) }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -158,8 +158,8 @@ jobs:
       # are wanted.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ fromJSON((matrix.os == 'windows-latest' && vars.CI_RUNNER_WINDOWS) || (matrix.os == 'macos-latest' && vars.CI_RUNNER_MACOS) || (matrix.os == 'ubuntu-latest' && vars.CI_RUNNER_LINUX) || format('"{0}"', matrix.os)) }}
+        os: [ubuntu-latest, windows-latest, macos-15]
+    runs-on: ${{ fromJSON((matrix.os == 'windows-latest' && vars.CI_RUNNER_WINDOWS) || (matrix.os == 'macos-15' && vars.CI_RUNNER_MACOS) || (matrix.os == 'ubuntu-latest' && vars.CI_RUNNER_LINUX) || format('"{0}"', matrix.os)) }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
